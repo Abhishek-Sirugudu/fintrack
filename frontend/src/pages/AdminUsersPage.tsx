@@ -35,8 +35,33 @@ function AdminUsersPage() {
   }, [])
 
   useEffect(() => {
-    void loadUsers()
-  }, [loadUsers])
+    let active = true
+
+    adminUserApi
+      .getUsers()
+      .then((response) => {
+        if (active) {
+          setUsers(response)
+          setError(null)
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(
+            err instanceof ApiError ? err.message : 'Unable to load users.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function handleRoleToggle(user: UserProfile) {
     const nextRole = user.role === 'ADMIN' ? 'USER' : 'ADMIN'

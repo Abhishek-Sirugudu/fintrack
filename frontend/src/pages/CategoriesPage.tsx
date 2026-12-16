@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LoaderCircle, Plus, Tags, Trash2 } from 'lucide-react'
 import { ApiError } from '../services/apiClient'
 import { categoryApi } from '../services/categoryApi'
@@ -22,29 +22,38 @@ function CategoriesPage() {
   const [priority, setPriority] = useState('50')
   const [creatingRule, setCreatingRule] = useState(false)
 
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const [loadedCategories, loadedRules] = await Promise.all([
-        categoryApi.getCategories(),
-        categoryApi.getRules(),
-      ])
-      setCategories(loadedCategories)
-      setRules(loadedRules)
-      if (!selectedCategoryId && loadedCategories.length > 0) {
-        setSelectedCategoryId(String(loadedCategories[0].id))
-      }
-    } catch (err) {
-      setError(getErrorMessage(err, 'Failed to load categories and rules'))
-    } finally {
-      setLoading(false)
-    }
-  }, [selectedCategoryId])
-
   useEffect(() => {
-    void loadData()
-  }, [loadData])
+    let active = true
+
+    Promise.all([categoryApi.getCategories(), categoryApi.getRules()])
+      .then(([loadedCategories, loadedRules]) => {
+        if (!active) {
+          return
+        }
+        setCategories(loadedCategories)
+        setRules(loadedRules)
+        setError(null)
+        if (loadedCategories.length > 0) {
+          setSelectedCategoryId(
+            (current) => current || String(loadedCategories[0].id),
+          )
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(getErrorMessage(err, 'Failed to load categories and rules'))
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleCreateCategory = async (event: React.FormEvent) => {
     event.preventDefault()

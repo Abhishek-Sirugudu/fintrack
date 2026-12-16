@@ -50,8 +50,39 @@ function RecurringTemplatesSection({
   }, [categories, categoryId])
 
   useEffect(() => {
-    void loadTemplates()
-  }, [loadTemplates])
+    let active = true
+
+    budgetApi
+      .getTemplates()
+      .then((response) => {
+        if (!active) {
+          return
+        }
+        setTemplates(response)
+        setError(null)
+        if (categories.length > 0) {
+          setCategoryId((current) => current || String(categories[0].id))
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : 'Unable to load recurring budget templates.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [categories])
 
   async function handleCreateTemplate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

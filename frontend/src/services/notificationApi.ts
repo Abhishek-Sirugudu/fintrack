@@ -1,6 +1,7 @@
 import type {
   Notification,
   NotificationPageResponse,
+  NotificationPreference,
   NotificationUnreadCount,
 } from '../types/notification'
 import { apiRequest } from './apiClient'
@@ -38,6 +39,22 @@ export const notificationApi = {
       '/api/v1/notifications/read-all',
       {
         method: 'PATCH',
+      },
+    )
+  },
+
+  getPreferences() {
+    return apiRequest<NotificationPreference>(
+      '/api/v1/notifications/preferences',
+    )
+  },
+
+  updatePreferences(request: NotificationPreference) {
+    return apiRequest<NotificationPreference>(
+      '/api/v1/notifications/preferences',
+      {
+        method: 'PUT',
+        body: JSON.stringify(request),
       },
     )
   },

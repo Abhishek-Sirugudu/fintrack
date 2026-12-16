@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import NotificationPreferencesCard from '../components/notifications/NotificationPreferencesCard'
 import { useAppShell } from '../components/layout/useAppShell'
 import { ApiError } from '../services/apiClient'
 import { notificationApi } from '../services/notificationApi'
@@ -604,6 +605,8 @@ function NotificationsPage() {
           </footer>
         )}
       </section>
+
+      <NotificationPreferencesCard />
     </div>
   )
 }

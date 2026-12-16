@@ -1,6 +1,7 @@
 package com.fintrack.workerservice.notification.repository;
 
 import com.fintrack.workerservice.notification.entity.Notification;
+import com.fintrack.workerservice.notification.model.NotificationType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -8,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
@@ -54,5 +56,13 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             @Param("spentAmount") BigDecimal spentAmount,
             @Param("currency") String currency,
             @Param("message") String message
+    );
+
+    Optional<Notification> findByUserIdAndCategoryIdAndBudgetMonthAndNotificationTypeAndBudgetVersion(
+            Long userId,
+            Long categoryId,
+            LocalDate budgetMonth,
+            NotificationType notificationType,
+            Long budgetVersion
     );
 }

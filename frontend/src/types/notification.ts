@@ -23,4 +23,10 @@ export interface NotificationUnreadCount {
   unreadCount: number
 }
 
+export interface NotificationPreference {
+  emailAlertsEnabled: boolean
+  emailOnWarning: boolean
+  emailOnExceeded: boolean
+}
+
 export type NotificationPageResponse = PageResponse<Notification>

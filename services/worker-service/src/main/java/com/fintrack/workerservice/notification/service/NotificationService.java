@@ -4,10 +4,15 @@ import com.fintrack.workerservice.budget.model.BudgetEvaluationResult;
 import com.fintrack.workerservice.budget.model.BudgetStatus;
 import com.fintrack.workerservice.category.entity.Category;
 import com.fintrack.workerservice.category.repository.CategoryRepository;
+import com.fintrack.workerservice.notification.entity.NotificationPreference;
 import com.fintrack.workerservice.notification.model.NotificationType;
+import com.fintrack.workerservice.notification.repository.NotificationEmailDeliveryRepository;
+import com.fintrack.workerservice.notification.repository.NotificationPreferenceRepository;
 import com.fintrack.workerservice.notification.repository.NotificationRepository;
 import com.fintrack.workerservice.user.entity.FintrackUser;
 import com.fintrack.workerservice.user.repository.FintrackUserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,12 +31,29 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final CategoryRepository categoryRepository;
     private final FintrackUserRepository userRepository;
+    @Nullable
+    private final NotificationPreferenceRepository preferenceRepository;
+    @Nullable
+    private final NotificationEmailDeliveryRepository emailDeliveryRepository;
 
     public NotificationService(NotificationRepository notificationRepository, CategoryRepository categoryRepository,
                                FintrackUserRepository userRepository) {
+        this(notificationRepository, categoryRepository, userRepository, null, null);
+    }
+
+    @Autowired
+    public NotificationService(
+            NotificationRepository notificationRepository,
+            CategoryRepository categoryRepository,
+            FintrackUserRepository userRepository,
+            @Nullable NotificationPreferenceRepository preferenceRepository,
+            @Nullable NotificationEmailDeliveryRepository emailDeliveryRepository
+    ) {
         this.notificationRepository = notificationRepository;
         this.categoryRepository = categoryRepository;
         this.userRepository = userRepository;
+        this.preferenceRepository = preferenceRepository;
+        this.emailDeliveryRepository = emailDeliveryRepository;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -65,10 +87,11 @@ public class NotificationService {
                 currency
         );
 
+        long budgetVersion = evaluation.getBudgetVersion() != null ? evaluation.getBudgetVersion() : 0L;
         int insertedRows = notificationRepository.insertIfAbsent(
                 userId,
                 evaluation.getBudgetId(),
-                evaluation.getBudgetVersion() != null ? evaluation.getBudgetVersion() : 0L,
+                budgetVersion,
                 categoryId,
                 transactionId,
                 budgetMonth,
@@ -79,7 +102,24 @@ public class NotificationService {
                 message
         );
 
+        if (insertedRows == 1 && emailDeliveryRepository != null && shouldSendEmail(userId, notificationType)) {
+            notificationRepository
+                    .findByUserIdAndCategoryIdAndBudgetMonthAndNotificationTypeAndBudgetVersion(
+                            userId, categoryId, budgetMonth, notificationType, budgetVersion
+                    )
+                    .ifPresent(saved -> emailDeliveryRepository.insertPendingIfAbsent(saved.getId(), userId));
+        }
+
         return insertedRows == 1;
+    }
+
+    private boolean shouldSendEmail(Long userId, NotificationType notificationType) {
+        if (preferenceRepository == null) {
+            return true;
+        }
+        return preferenceRepository.findById(userId)
+                .map(pref -> pref.shouldEmail(notificationType))
+                .orElse(true);
     }
 
     private String buildMessage(String categoryName, LocalDate budgetMonth, NotificationType notificationType,

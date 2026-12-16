@@ -19,4 +19,13 @@ public class FintrackUser {
 
     @Column(name = "currency", nullable = false, updatable = false, length = 3)
     private String currency;
+
+    @Column(name = "email", nullable = false, updatable = false, length = 255)
+    private String email;
+
+    @Column(name = "email_verified", nullable = false, updatable = false)
+    private boolean emailVerified;
+
+    @Column(name = "active", nullable = false, updatable = false)
+    private boolean active;
 }

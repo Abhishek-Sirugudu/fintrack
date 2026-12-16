@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import AdminUsersPage from '../AdminUsersPage'
@@ -32,9 +32,10 @@ describe('AdminUsersPage', () => {
     expect(await screen.findByText('alice')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /deactivate/i }))
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Deactivate' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }))
     await waitFor(() => {
       expect(deactivateMock).toHaveBeenCalledWith(2)
     })

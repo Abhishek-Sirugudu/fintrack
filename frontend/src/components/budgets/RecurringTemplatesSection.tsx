@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Pause, Play, Plus, Repeat, Trash2 } from 'lucide-react'
-import ConfirmDialog from '../components/common/ConfirmDialog'
+import ConfirmDialog from '../common/ConfirmDialog'
 import { ApiError } from '../../services/apiClient'
 import { budgetApi } from '../../services/budgetApi'
 import type { RecurringBudgetTemplate } from '../../types/budget'

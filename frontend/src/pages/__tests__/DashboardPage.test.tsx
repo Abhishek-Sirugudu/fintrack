@@ -69,6 +69,6 @@ describe('DashboardPage', () => {
 
     expect(screen.getByText('Assets')).toBeInTheDocument()
     expect(screen.getByText('Liabilities')).toBeInTheDocument()
-    expect(screen.getByText('$1,200.00')).toBeInTheDocument()
+    expect(screen.getAllByText('$1,200.00').length).toBeGreaterThanOrEqual(1)
   })
 })

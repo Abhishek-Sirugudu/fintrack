@@ -280,29 +280,6 @@ function AccountsPage() {
     }
   }
 
-  async function handleReopenAccount() {
-    if (!selectedAccount) {
-      return
-    }
-
-    setSubmitting(true)
-    setFormMessage(null)
-
-    try {
-      await accountApi.reopenAccount(selectedAccount.id)
-      setDialogMode(null)
-      setSelectedAccount(null)
-      setLoading(true)
-      await refreshAccounts(currentPage)
-    } catch (error) {
-      setFormMessage(
-        getErrorMessage(error, 'The account could not be reopened.'),
-      )
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   function changePage(page: number) {
     setLoading(true)
     setCurrentPage(page)

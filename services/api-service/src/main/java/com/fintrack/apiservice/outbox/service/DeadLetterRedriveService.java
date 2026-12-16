@@ -1,5 +1,7 @@
 package com.fintrack.apiservice.outbox.service;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.sqs.SqsClient;
@@ -24,18 +26,42 @@ public class DeadLetterRedriveService {
     private final String importJobsQueue;
     private final String importJobsDlq;
 
+    @Autowired
     public DeadLetterRedriveService(
-            SqsClient sqsClient,
+            ObjectProvider<SqsClient> sqsClientProvider,
             @Value("${fintrack.sqs.transaction-processing-queue}") String transactionProcessingQueue,
             @Value("${fintrack.sqs.transaction-processing-dlq}") String transactionProcessingDlq,
             @Value("${fintrack.sqs.import-jobs-queue}") String importJobsQueue,
             @Value("${fintrack.sqs.import-jobs-dlq}") String importJobsDlq
+    ) {
+        this(
+                sqsClientProvider.getIfAvailable(),
+                transactionProcessingQueue,
+                transactionProcessingDlq,
+                importJobsQueue,
+                importJobsDlq
+        );
+    }
+
+    public DeadLetterRedriveService(
+            SqsClient sqsClient,
+            String transactionProcessingQueue,
+            String transactionProcessingDlq,
+            String importJobsQueue,
+            String importJobsDlq
     ) {
         this.sqsClient = sqsClient;
         this.transactionProcessingQueue = transactionProcessingQueue;
         this.transactionProcessingDlq = transactionProcessingDlq;
         this.importJobsQueue = importJobsQueue;
         this.importJobsDlq = importJobsDlq;
+    }
+
+    private SqsClient requireSqsClient() {
+        if (sqsClient == null) {
+            throw new IllegalStateException("SQS client is not configured");
+        }
+        return sqsClient;
     }
 
     public Map<String, Integer> getDeadLetterCounts() {
@@ -46,16 +72,17 @@ public class DeadLetterRedriveService {
     }
 
     public int redrive(String queueKey, int maxMessages) {
+        SqsClient client = requireSqsClient();
         QueuePair pair = resolveQueuePair(queueKey);
-        String dlqUrl = sqsClient.getQueueUrl(b -> b.queueName(pair.dlqName())).queueUrl();
-        String targetUrl = sqsClient.getQueueUrl(b -> b.queueName(pair.mainQueueName())).queueUrl();
+        String dlqUrl = client.getQueueUrl(b -> b.queueName(pair.dlqName())).queueUrl();
+        String targetUrl = client.getQueueUrl(b -> b.queueName(pair.mainQueueName())).queueUrl();
 
         int remaining = Math.max(1, maxMessages);
         int redriven = 0;
 
         while (remaining > 0) {
             int batchSize = Math.min(MAX_BATCH_SIZE, remaining);
-            List<Message> messages = sqsClient.receiveMessage(ReceiveMessageRequest.builder()
+            List<Message> messages = client.receiveMessage(ReceiveMessageRequest.builder()
                     .queueUrl(dlqUrl)
                     .maxNumberOfMessages(batchSize)
                     .waitTimeSeconds(0)
@@ -66,12 +93,12 @@ public class DeadLetterRedriveService {
             }
 
             for (Message message : messages) {
-                sqsClient.sendMessage(SendMessageRequest.builder()
+                client.sendMessage(SendMessageRequest.builder()
                         .queueUrl(targetUrl)
                         .messageBody(message.body())
                         .build());
 
-                sqsClient.deleteMessage(DeleteMessageRequest.builder()
+                client.deleteMessage(DeleteMessageRequest.builder()
                         .queueUrl(dlqUrl)
                         .receiptHandle(message.receiptHandle())
                         .build());
@@ -85,8 +112,9 @@ public class DeadLetterRedriveService {
     }
 
     private int getApproximateMessageCount(String queueName) {
-        String queueUrl = sqsClient.getQueueUrl(b -> b.queueName(queueName)).queueUrl();
-        Map<QueueAttributeName, String> attrs = sqsClient.getQueueAttributes(GetQueueAttributesRequest.builder()
+        SqsClient client = requireSqsClient();
+        String queueUrl = client.getQueueUrl(b -> b.queueName(queueName)).queueUrl();
+        Map<QueueAttributeName, String> attrs = client.getQueueAttributes(GetQueueAttributesRequest.builder()
                 .queueUrl(queueUrl)
                 .attributeNames(QueueAttributeName.APPROXIMATE_NUMBER_OF_MESSAGES)
                 .build()).attributes();

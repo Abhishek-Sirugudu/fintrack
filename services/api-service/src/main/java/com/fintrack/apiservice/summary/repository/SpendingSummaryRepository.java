@@ -111,41 +111,41 @@ public interface SpendingSummaryRepository extends Repository<FinancialTransacti
                                                                  @Param("expenseType") TransactionType expenseType,
                                                                  @Param("processingStatus") ProcessingStatus processingStatus);
 
-    @Query("""
+    @Query(value = """
         SELECT
-            account.id AS accountId,
-            account.name AS accountName,
+            fa.id AS "accountId",
+            fa.account_name AS "accountName",
             SUM(
                 CASE
-                    WHEN transaction.transactionType = :expenseType THEN transaction.amount
-                    WHEN transaction.transactionType = com.fintrack.apiservice.transaction.entity.TransactionType.REFUND THEN -transaction.amount
+                    WHEN ft.transaction_type = :#{#expenseType.name()} THEN ft.amount
+                    WHEN ft.transaction_type = 'REFUND' THEN -ft.amount
                     ELSE 0
                 END
-            ) AS spentAmount
-        FROM FinancialTransaction transaction
-        JOIN transaction.account account
-        WHERE account.user.id = :userId
-          AND transaction.deletedAt IS NULL
-          AND transaction.transactionType IN (:expenseType, com.fintrack.apiservice.transaction.entity.TransactionType.REFUND)
-          AND transaction.processingStatus = :processingStatus
-          AND transaction.transactionDate >= :startDate
-          AND transaction.transactionDate < :endDateExclusive
-        GROUP BY account.id, account.name
+            ) AS "spentAmount"
+        FROM financial_transaction ft
+        JOIN financial_account fa ON fa.id = ft.account_id
+        WHERE fa.user_id = :userId
+          AND ft.deleted_at IS NULL
+          AND ft.transaction_type IN (:#{#expenseType.name()}, 'REFUND')
+          AND ft.processing_status = :#{#processingStatus.name()}
+          AND ft.transaction_date >= :startDate
+          AND ft.transaction_date < :endDateExclusive
+        GROUP BY fa.id, fa.account_name
         HAVING SUM(
             CASE
-                WHEN transaction.transactionType = :expenseType THEN transaction.amount
-                WHEN transaction.transactionType = com.fintrack.apiservice.transaction.entity.TransactionType.REFUND THEN -transaction.amount
+                WHEN ft.transaction_type = :#{#expenseType.name()} THEN ft.amount
+                WHEN ft.transaction_type = 'REFUND' THEN -ft.amount
                 ELSE 0
             END
         ) <> 0
         ORDER BY SUM(
             CASE
-                WHEN transaction.transactionType = :expenseType THEN transaction.amount
-                WHEN transaction.transactionType = com.fintrack.apiservice.transaction.entity.TransactionType.REFUND THEN -transaction.amount
+                WHEN ft.transaction_type = :#{#expenseType.name()} THEN ft.amount
+                WHEN ft.transaction_type = 'REFUND' THEN -ft.amount
                 ELSE 0
             END
-        ) DESC, account.id ASC
-        """)
+        ) DESC, fa.id ASC
+        """, nativeQuery = true)
     List<AccountSpendingProjection> summarizeSpendingByAccount(@Param("userId") Long userId,
                                                                @Param("startDate") LocalDate startDate,
                                                                @Param("endDateExclusive") LocalDate endDateExclusive,

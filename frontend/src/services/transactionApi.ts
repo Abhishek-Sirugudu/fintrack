@@ -5,7 +5,7 @@ import type {
   TransactionFilter,
   TransactionPageResponse,
 } from '../types/transaction'
-import { apiRequest } from './apiClient'
+import { apiDownload, apiRequest } from './apiClient'
 
 function buildFilterQuery(filter: TransactionFilter) {
   const parameters = new URLSearchParams()
@@ -25,6 +25,19 @@ export const transactionApi = {
 
     return apiRequest<TransactionPageResponse>(
       `/api/v1/transactions${query ? `?${query}` : ''}`,
+    )
+  },
+
+  exportTransactionsCsv(filter: TransactionFilter = {}) {
+    const query = buildFilterQuery({
+      ...filter,
+      page: undefined,
+      size: undefined,
+    })
+
+    return apiDownload(
+      `/api/v1/transactions/export${query ? `?${query}` : ''}`,
+      'transactions.csv',
     )
   },
 

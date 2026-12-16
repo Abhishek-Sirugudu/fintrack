@@ -6,6 +6,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -29,6 +30,9 @@ public class FinancialTransactionFilterRequest {
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate toDate;
+
+    @Size(max = 100, message = "Search query must not exceed 100 characters")
+    private String q;
 
     @Min(value = 0, message = "Page cannot be negative")
     private int page = 0;

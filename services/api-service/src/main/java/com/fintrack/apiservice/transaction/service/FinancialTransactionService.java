@@ -58,6 +58,7 @@ public class FinancialTransactionService {
     private final CategoryRepository categoryRepository;
     private final OutboxEventWriter outboxEventWriter;
     private final JsonMapper jsonMapper;
+    private final FinancialTransactionCsvExportBuilder csvExportBuilder = new FinancialTransactionCsvExportBuilder();
 
     public FinancialTransactionService(FinancialTransactionRepository transactionRepository,
                                        FinancialTransactionAuditRepository auditRepository,
@@ -331,6 +332,18 @@ public class FinancialTransactionService {
                 transactionPage.isFirst(),
                 transactionPage.isLast()
         );
+    }
+
+    public byte[] exportTransactionsCsv(Long userId, FinancialTransactionFilterRequest filter) {
+        Sort sort = Sort.by(Sort.Direction.DESC, "transactionDate").and(Sort.by(Sort.Direction.DESC, "id"));
+        Pageable pageable = PageRequest.of(0, 10_000, sort);
+
+        List<FinancialTransaction> transactions = transactionRepository.findAll(
+                FinancialTransactionSpecifications.matches(userId, filter),
+                pageable
+        ).getContent();
+
+        return csvExportBuilder.buildCsv(transactions);
     }
 
     @Transactional

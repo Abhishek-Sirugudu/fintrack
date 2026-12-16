@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
+  Download,
   Filter,
   Landmark,
   Plus,
@@ -47,6 +48,7 @@ const EMPTY_PAGE: TransactionPageResponse = {
 }
 
 interface FilterForm {
+  q: string
   accountId: string
   categoryId: string
   transactionType: '' | TransactionType
@@ -65,6 +67,7 @@ interface CreateForm {
 }
 
 const EMPTY_FILTERS: FilterForm = {
+  q: '',
   accountId: '',
   categoryId: '',
   transactionType: '',
@@ -138,6 +141,7 @@ function toTransactionFilter(
   page: number,
 ): TransactionFilter {
   return {
+    q: filters.q.trim() || undefined,
     accountId: filters.accountId
       ? Number(filters.accountId)
       : undefined,
@@ -194,6 +198,7 @@ function TransactionsPage() {
   const [detailsMessage, setDetailsMessage] = useState<string | null>(null)
 
   const [submitting, setSubmitting] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [confirmDeleteTransaction, setConfirmDeleteTransaction] =
     useState<FinancialTransaction | null>(null)
 
@@ -272,6 +277,30 @@ function TransactionsPage() {
   function refreshTransactions() {
     setLoading(true)
     setReloadKey((current) => current + 1)
+  }
+
+  async function handleExportCsv() {
+    setExporting(true)
+    setLoadError(null)
+    try {
+      const download = await transactionApi.exportTransactionsCsv(
+        toTransactionFilter(appliedFilters, 0),
+      )
+      const url = URL.createObjectURL(download.blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = download.fileName
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (error: unknown) {
+      setLoadError(
+        getErrorMessage(error, 'Transactions could not be exported.'),
+      )
+    } finally {
+      setExporting(false)
+    }
   }
 
   function handleApplyFilters(event: FormEvent<HTMLFormElement>) {
@@ -541,6 +570,16 @@ function TransactionsPage() {
         <div className="page-actions">
           <button
             className="button button--secondary"
+            disabled={exporting}
+            onClick={() => void handleExportCsv()}
+            type="button"
+          >
+            <Download size={17} />
+            {exporting ? 'Exporting...' : 'Export CSV'}
+          </button>
+
+          <button
+            className="button button--secondary"
             onClick={refreshTransactions}
             type="button"
           >
@@ -591,6 +630,22 @@ function TransactionsPage() {
           className="transaction-filters"
           onSubmit={handleApplyFilters}
         >
+          <label>
+            Search
+            <input
+              maxLength={100}
+              onChange={(event) =>
+                setFilterForm((current) => ({
+                  ...current,
+                  q: event.target.value,
+                }))
+              }
+              placeholder="Merchant or description..."
+              type="search"
+              value={filterForm.q}
+            />
+          </label>
+
           <label>
             Account
             <AccountPicker

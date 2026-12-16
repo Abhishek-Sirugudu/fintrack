@@ -733,6 +733,49 @@ class FinancialTransactionControllerTest {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    void getTransactionsPassesTextQueryFilterToService() throws Exception {
+        FinancialTransactionPageResponse pageResponse = new FinancialTransactionPageResponse(
+                List.of(createResponse()), 0, 15, 1, 1, true, true
+        );
+        when(transactionService.getTransactions(eq(7L), any(FinancialTransactionFilterRequest.class)))
+                .thenReturn(pageResponse);
+
+        mockMvc.perform(
+                        get("/api/v1/transactions")
+                                .param("q", "coffee")
+                                .header("Authorization", "Bearer valid-token")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(41));
+
+        ArgumentCaptor<FinancialTransactionFilterRequest> captor =
+                ArgumentCaptor.forClass(FinancialTransactionFilterRequest.class);
+        verify(transactionService).getTransactions(eq(7L), captor.capture());
+        assertThat(captor.getValue().getQ()).isEqualTo("coffee");
+    }
+
+    @Test
+    void exportTransactionsReturnsCsvAttachment() throws Exception {
+        byte[] csvBytes = "Date,Account,Category,Type,Amount,Currency,Merchant,Description,Status\n"
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        when(transactionService.exportTransactionsCsv(eq(7L), any(FinancialTransactionFilterRequest.class)))
+                .thenReturn(csvBytes);
+
+        mockMvc.perform(
+                        get("/api/v1/transactions/export")
+                                .param("q", "publix")
+                                .header("Authorization", "Bearer valid-token")
+                )
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", "attachment; filename=\"transactions.csv\""))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentType("text/csv;charset=UTF-8"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .bytes(csvBytes));
+    }
+
     private FinancialTransactionResponse createOverriddenCategoryResponse() {
         return new FinancialTransactionResponse(
                 41L,

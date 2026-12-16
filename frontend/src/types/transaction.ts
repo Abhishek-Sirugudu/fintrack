@@ -45,6 +45,7 @@ export interface FinancialTransactionUpdateRequest
 }
 
 export interface TransactionFilter {
+  q?: string
   accountId?: number
   categoryId?: number
   transactionType?: TransactionType

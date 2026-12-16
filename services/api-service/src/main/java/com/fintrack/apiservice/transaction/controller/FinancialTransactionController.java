@@ -10,7 +10,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -66,6 +68,19 @@ public class FinancialTransactionController {
         FinancialTransactionPageResponse response = transactionService.getTransactions(principal.getUserId(), filter);
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/export")
+    @Operation(summary = "Export transactions as CSV", description = "Exports filtered transactions as a formula-safe UTF-8 CSV file")
+    public ResponseEntity<byte[]> exportTransactions(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @Valid @ModelAttribute FinancialTransactionFilterRequest filter
+    ) {
+        byte[] csvBytes = transactionService.exportTransactionsCsv(principal.getUserId(), filter);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"transactions.csv\"")
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .body(csvBytes);
     }
 
     @PatchMapping("/{transactionId}/category")

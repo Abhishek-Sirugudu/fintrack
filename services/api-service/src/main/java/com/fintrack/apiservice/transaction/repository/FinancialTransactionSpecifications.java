@@ -7,6 +7,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public final class FinancialTransactionSpecifications {
 
@@ -66,7 +67,29 @@ public final class FinancialTransactionSpecifications {
                 ));
             }
 
+            if (filter.getQ() != null && !filter.getQ().isBlank()) {
+                String pattern = "%" + escapeLike(filter.getQ().trim().toLowerCase(Locale.ROOT)) + "%";
+                Predicate merchantMatch = criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("merchant")),
+                        pattern,
+                        '\\'
+                );
+                Predicate descriptionMatch = criteriaBuilder.like(
+                        criteriaBuilder.lower(criteriaBuilder.coalesce(root.get("description"), "")),
+                        pattern,
+                        '\\'
+                );
+                predicates.add(criteriaBuilder.or(merchantMatch, descriptionMatch));
+            }
+
             return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
+    }
+
+    private static String escapeLike(String value) {
+        return value
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 }

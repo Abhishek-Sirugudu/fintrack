@@ -33,6 +33,8 @@ public interface SpendingSummaryRepository extends Repository<FinancialTransacti
                         CASE
                             WHEN transaction.transactionType = :expenseType
                             THEN transaction.amount
+                            WHEN transaction.transactionType = com.fintrack.apiservice.transaction.entity.TransactionType.REFUND
+                            THEN -transaction.amount
                             ELSE 0
                         END
                     ),
@@ -53,23 +55,56 @@ public interface SpendingSummaryRepository extends Repository<FinancialTransacti
                                                 @Param("expenseType") TransactionType expenseType,
                                                 @Param("processingStatus") ProcessingStatus processingStatus);
 
-    @Query("""
+    @Query(value = """
             SELECT
-                category.id AS categoryId,
-                category.name AS categoryName,
-                SUM(transaction.amount) AS spentAmount
-            FROM FinancialTransaction transaction
-            JOIN transaction.account account
-            JOIN transaction.category category
-            WHERE account.user.id = :userId
-              AND transaction.deletedAt IS NULL
-              AND transaction.transactionType = :expenseType
-              AND transaction.processingStatus = :processingStatus
-              AND transaction.transactionDate >= :startDate
-              AND transaction.transactionDate < :endDateExclusive
-            GROUP BY category.id, category.name
-            ORDER BY SUM(transaction.amount) DESC, category.id ASC
-            """)
+                combined.category_id AS "categoryId",
+                combined.category_name AS "categoryName",
+                SUM(combined.signed_amount) AS "spentAmount"
+            FROM (
+                SELECT
+                    c.id AS category_id,
+                    c.name AS category_name,
+                    CASE
+                        WHEN ft.transaction_type = :#{#expenseType.name()} THEN ft.amount
+                        WHEN ft.transaction_type = 'REFUND' THEN -ft.amount
+                        ELSE 0
+                    END AS signed_amount
+                FROM financial_transaction ft
+                JOIN financial_account fa ON fa.id = ft.account_id
+                JOIN category c ON c.id = ft.category_id
+                WHERE fa.user_id = :userId
+                  AND ft.deleted_at IS NULL
+                  AND ft.transaction_type IN (:#{#expenseType.name()}, 'REFUND')
+                  AND ft.processing_status = :#{#processingStatus.name()}
+                  AND ft.transaction_date >= :startDate
+                  AND ft.transaction_date < :endDateExclusive
+                  AND NOT EXISTS (
+                      SELECT 1 FROM financial_transaction_split s WHERE s.transaction_id = ft.id
+                  )
+                UNION ALL
+                SELECT
+                    c.id AS category_id,
+                    c.name AS category_name,
+                    CASE
+                        WHEN ft.transaction_type = :#{#expenseType.name()} THEN s.amount
+                        WHEN ft.transaction_type = 'REFUND' THEN -s.amount
+                        ELSE 0
+                    END AS signed_amount
+                FROM financial_transaction_split s
+                JOIN financial_transaction ft ON ft.id = s.transaction_id
+                JOIN financial_account fa ON fa.id = ft.account_id
+                JOIN category c ON c.id = s.category_id
+                WHERE fa.user_id = :userId
+                  AND ft.deleted_at IS NULL
+                  AND ft.transaction_type IN (:#{#expenseType.name()}, 'REFUND')
+                  AND ft.processing_status = :#{#processingStatus.name()}
+                  AND ft.transaction_date >= :startDate
+                  AND ft.transaction_date < :endDateExclusive
+            ) combined
+            GROUP BY combined.category_id, combined.category_name
+            HAVING SUM(combined.signed_amount) <> 0
+            ORDER BY SUM(combined.signed_amount) DESC, combined.category_id ASC
+            """, nativeQuery = true)
     List<CategorySpendingProjection> summarizeSpendingByCategory(@Param("userId") Long userId,
                                                                  @Param("startDate") LocalDate startDate,
                                                                  @Param("endDateExclusive") LocalDate endDateExclusive,
@@ -80,17 +115,36 @@ public interface SpendingSummaryRepository extends Repository<FinancialTransacti
         SELECT
             account.id AS accountId,
             account.name AS accountName,
-            SUM(transaction.amount) AS spentAmount
+            SUM(
+                CASE
+                    WHEN transaction.transactionType = :expenseType THEN transaction.amount
+                    WHEN transaction.transactionType = com.fintrack.apiservice.transaction.entity.TransactionType.REFUND THEN -transaction.amount
+                    ELSE 0
+                END
+            ) AS spentAmount
         FROM FinancialTransaction transaction
         JOIN transaction.account account
         WHERE account.user.id = :userId
           AND transaction.deletedAt IS NULL
-          AND transaction.transactionType = :expenseType
+          AND transaction.transactionType IN (:expenseType, com.fintrack.apiservice.transaction.entity.TransactionType.REFUND)
           AND transaction.processingStatus = :processingStatus
           AND transaction.transactionDate >= :startDate
           AND transaction.transactionDate < :endDateExclusive
         GROUP BY account.id, account.name
-        ORDER BY SUM(transaction.amount) DESC, account.id ASC
+        HAVING SUM(
+            CASE
+                WHEN transaction.transactionType = :expenseType THEN transaction.amount
+                WHEN transaction.transactionType = com.fintrack.apiservice.transaction.entity.TransactionType.REFUND THEN -transaction.amount
+                ELSE 0
+            END
+        ) <> 0
+        ORDER BY SUM(
+            CASE
+                WHEN transaction.transactionType = :expenseType THEN transaction.amount
+                WHEN transaction.transactionType = com.fintrack.apiservice.transaction.entity.TransactionType.REFUND THEN -transaction.amount
+                ELSE 0
+            END
+        ) DESC, account.id ASC
         """)
     List<AccountSpendingProjection> summarizeSpendingByAccount(@Param("userId") Long userId,
                                                                @Param("startDate") LocalDate startDate,
@@ -105,28 +159,50 @@ public interface SpendingSummaryRepository extends Repository<FinancialTransacti
             category.name AS "categoryName",
             budget.amount AS "budgetAmount",
             budget.warning_threshold_percentage AS "warningThresholdPercentage",
-            COALESCE(SUM(transaction.amount), 0) AS "spentAmount"
+            COALESCE((
+                SELECT SUM(
+                    CASE
+                        WHEN ft.transaction_type = :expenseType THEN ft.amount
+                        WHEN ft.transaction_type = 'REFUND' THEN -ft.amount
+                        ELSE 0
+                    END
+                )
+                FROM financial_transaction ft
+                JOIN financial_account fa ON fa.id = ft.account_id
+                WHERE fa.user_id = budget.user_id
+                  AND ft.category_id = budget.category_id
+                  AND ft.deleted_at IS NULL
+                  AND ft.transaction_type IN (:expenseType, 'REFUND')
+                  AND ft.processing_status = :processingStatus
+                  AND ft.transaction_date >= :monthStart
+                  AND ft.transaction_date < :endDateExclusive
+                  AND NOT EXISTS (
+                      SELECT 1 FROM financial_transaction_split s WHERE s.transaction_id = ft.id
+                  )
+            ), 0) + COALESCE((
+                SELECT SUM(
+                    CASE
+                        WHEN ft.transaction_type = :expenseType THEN s.amount
+                        WHEN ft.transaction_type = 'REFUND' THEN -s.amount
+                        ELSE 0
+                    END
+                )
+                FROM financial_transaction_split s
+                JOIN financial_transaction ft ON ft.id = s.transaction_id
+                JOIN financial_account fa ON fa.id = ft.account_id
+                WHERE fa.user_id = budget.user_id
+                  AND s.category_id = budget.category_id
+                  AND ft.deleted_at IS NULL
+                  AND ft.transaction_type IN (:expenseType, 'REFUND')
+                  AND ft.processing_status = :processingStatus
+                  AND ft.transaction_date >= :monthStart
+                  AND ft.transaction_date < :endDateExclusive
+            ), 0) AS "spentAmount"
         FROM budget
         JOIN category
           ON category.id = budget.category_id
-        LEFT JOIN financial_account account
-          ON account.user_id = budget.user_id
-        LEFT JOIN financial_transaction transaction
-          ON transaction.account_id = account.id
-         AND transaction.category_id = budget.category_id
-         AND transaction.deleted_at IS NULL
-         AND transaction.transaction_type = :expenseType
-         AND transaction.processing_status = :processingStatus
-         AND transaction.transaction_date >= :monthStart
-         AND transaction.transaction_date < :endDateExclusive
         WHERE budget.user_id = :userId
           AND budget.budget_month = :monthStart
-        GROUP BY
-            budget.id,
-            category.id,
-            category.name,
-            budget.amount,
-            budget.warning_threshold_percentage
         ORDER BY category.name ASC, budget.id ASC
         """, nativeQuery = true)
     List<BudgetUsageProjection> summarizeBudgetUsage(@Param("userId") Long userId,

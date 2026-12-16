@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface FinancialTransactionRepository extends JpaRepository<FinancialTransaction, Long>,
         JpaSpecificationExecutor<FinancialTransaction> {
@@ -19,6 +20,8 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
 
     @EntityGraph(attributePaths = {"account", "category"})
     Optional<FinancialTransaction> findByIdAndAccountUserIdAndDeletedAtIsNull(Long transactionId, Long userId);
+
+    List<FinancialTransaction> findAllByTransferGroupIdAndAccountUserIdAndDeletedAtIsNull(UUID transferGroupId, Long userId);
 
     List<FinancialTransaction> findAllByImportIdAndAccountUserIdAndDeletedAtIsNull(Long importId, Long userId);
 

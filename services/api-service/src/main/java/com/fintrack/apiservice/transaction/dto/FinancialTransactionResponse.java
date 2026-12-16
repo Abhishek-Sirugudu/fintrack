@@ -10,6 +10,8 @@ import lombok.Getter;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 
 @Getter
 public class FinancialTransactionResponse {
@@ -49,6 +51,12 @@ public class FinancialTransactionResponse {
     private final Instant createdAt;
 
     private final Instant updatedAt;
+
+    private final UUID transferGroupId;
+
+    private final Long parentTransactionId;
+
+    private final List<FinancialTransactionSplitResponse> splits;
 
     public FinancialTransactionResponse(
             Long id,
@@ -97,6 +105,32 @@ public class FinancialTransactionResponse {
                 manualCategoryOverride, needsReview, null, version, createdAt, updatedAt);
     }
 
+    public FinancialTransactionResponse(
+            Long id,
+            Long accountId,
+            String accountName,
+            Long categoryId,
+            String categoryName,
+            TransactionType transactionType,
+            BigDecimal amount,
+            String merchant,
+            String description,
+            LocalDate transactionDate,
+            ProcessingStatus processingStatus,
+            TransactionSource source,
+            boolean manualCategoryOverride,
+            boolean needsReview,
+            String failureReason,
+            Long version,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, accountId, accountName, categoryId, categoryName, transactionType, amount,
+                merchant, description, transactionDate, processingStatus, source,
+                manualCategoryOverride, needsReview, failureReason, version, createdAt, updatedAt,
+                null, null, List.of());
+    }
+
     @JsonCreator
     public FinancialTransactionResponse(
             @JsonProperty("id") Long id,
@@ -116,7 +150,10 @@ public class FinancialTransactionResponse {
             @JsonProperty("failureReason") String failureReason,
             @JsonProperty("version") Long version,
             @JsonProperty("createdAt") Instant createdAt,
-            @JsonProperty("updatedAt") Instant updatedAt
+            @JsonProperty("updatedAt") Instant updatedAt,
+            @JsonProperty("transferGroupId") UUID transferGroupId,
+            @JsonProperty("parentTransactionId") Long parentTransactionId,
+            @JsonProperty("splits") List<FinancialTransactionSplitResponse> splits
     ) {
         this.id = id;
         this.accountId = accountId;
@@ -136,5 +173,8 @@ public class FinancialTransactionResponse {
         this.version = version;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.transferGroupId = transferGroupId;
+        this.parentTransactionId = parentTransactionId;
+        this.splits = splits != null ? splits : List.of();
     }
 }

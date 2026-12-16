@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.UUID;
 
 @Entity
 @Table(name = "financial_transaction")
@@ -89,6 +90,12 @@ public class FinancialTransaction {
 
     @Column(name = "deleted_at")
     private Instant deletedAt;
+
+    @Column(name = "transfer_group_id")
+    private UUID transferGroupId;
+
+    @Column(name = "parent_transaction_id")
+    private Long parentTransactionId;
 
     public static FinancialTransaction createImported(Long importId, int importRowNumber,
                                                       Long accountId, Long categoryId,

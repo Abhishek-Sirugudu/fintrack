@@ -11,13 +11,18 @@ import com.fintrack.workerservice.transaction.entity.FinancialTransaction;
 import com.fintrack.workerservice.transaction.entity.TransactionType;
 import com.fintrack.workerservice.transaction.exception.FinancialTransactionNotFoundException;
 import com.fintrack.workerservice.transaction.repository.FinancialTransactionRepository;
+import com.fintrack.workerservice.transaction.repository.FinancialTransactionSplitRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class TransactionProcessingRequestEventProcessor {
@@ -31,6 +36,9 @@ public class TransactionProcessingRequestEventProcessor {
     private final CategorizationService categorizationService;
     private final BudgetEvaluationService budgetEvaluationService;
     private final NotificationService notificationService;
+
+    @Autowired(required = false)
+    private FinancialTransactionSplitRepository splitRepository;
 
     public TransactionProcessingRequestEventProcessor(ProcessedMessageService processedMessageService,
                                                       FinancialTransactionRepository financialTransactionRepository,
@@ -86,23 +94,35 @@ public class TransactionProcessingRequestEventProcessor {
                         event.getUserId()
                 ));
 
-        if (!transaction.isManualCategoryOverride()) {
+        if (transaction.getTransactionType() != TransactionType.TRANSFER
+                && !transaction.isManualCategoryOverride()) {
             Long categoryId = categorizationService.categorizeMerchant(transaction.getMerchant(), event.getUserId());
             transaction.assignAutomaticCategory(categoryId);
         }
 
         transaction.markProcessed();
 
-        if (transaction.getTransactionType() == TransactionType.EXPENSE) {
-            Long categoryId = transaction.getCategoryId();
+        if (transaction.getTransactionType() == TransactionType.EXPENSE
+                || transaction.getTransactionType() == TransactionType.REFUND) {
             LocalDate transactionDate = transaction.getTransactionDate();
+            Set<Long> affectedCategories = new LinkedHashSet<>();
+            List<Long> splitCategories = splitRepository != null
+                    ? splitRepository.findDistinctCategoryIdsByTransactionId(transaction.getId())
+                    : List.of();
+            if (!splitCategories.isEmpty()) {
+                affectedCategories.addAll(splitCategories);
+            } else if (transaction.getCategoryId() != null) {
+                affectedCategories.add(transaction.getCategoryId());
+            }
 
-            evaluateBudgetForCategoryAndDate(event, categoryId, transactionDate);
+            for (Long categoryId : affectedCategories) {
+                evaluateBudgetForCategoryAndDate(event, categoryId, transactionDate);
+            }
 
             Long previousCategoryId = event.getPreviousCategoryId();
             LocalDate previousTransactionDate = event.getPreviousTransactionDate();
             if (previousCategoryId != null && previousTransactionDate != null
-                    && (!previousCategoryId.equals(categoryId)
+                    && (!affectedCategories.contains(previousCategoryId)
                     || !previousTransactionDate.withDayOfMonth(1).equals(transactionDate.withDayOfMonth(1)))) {
                 evaluateBudgetForCategoryAndDate(event, previousCategoryId, previousTransactionDate);
             }

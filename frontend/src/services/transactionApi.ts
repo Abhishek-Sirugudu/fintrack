@@ -4,6 +4,9 @@ import type {
   FinancialTransactionUpdateRequest,
   TransactionFilter,
   TransactionPageResponse,
+  TransactionSplitsUpdateRequest,
+  TransferCreateRequest,
+  TransferCreateResponse,
 } from '../types/transaction'
 import { apiDownload, apiRequest } from './apiClient'
 
@@ -58,6 +61,26 @@ export const transactionApi = {
       },
       body: JSON.stringify(request),
     })
+  },
+
+  createTransfer(request: TransferCreateRequest) {
+    return apiRequest<TransferCreateResponse>('/api/v1/transactions/transfers', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    })
+  },
+
+  updateSplits(
+    transactionId: number,
+    request: TransactionSplitsUpdateRequest,
+  ) {
+    return apiRequest<FinancialTransaction>(
+      `/api/v1/transactions/${transactionId}/splits`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(request),
+      },
+    )
   },
 
   updateTransaction(

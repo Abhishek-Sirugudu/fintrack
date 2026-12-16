@@ -1,5 +1,6 @@
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   CalendarDays,
   ChevronLeft,
@@ -64,6 +65,21 @@ interface CreateForm {
   merchant: string
   description: string
   transactionDate: string
+  parentTransactionId: string
+}
+
+interface TransferForm {
+  sourceAccountId: string
+  destinationAccountId: string
+  amount: string
+  description: string
+  transactionDate: string
+}
+
+interface SplitDraftRow {
+  categoryId: string
+  amount: string
+  description: string
 }
 
 const EMPTY_FILTERS: FilterForm = {
@@ -91,6 +107,17 @@ function createEmptyTransactionForm(): CreateForm {
     transactionType: 'EXPENSE',
     amount: '',
     merchant: '',
+    description: '',
+    transactionDate: getToday(),
+    parentTransactionId: '',
+  }
+}
+
+function createEmptyTransferForm(): TransferForm {
+  return {
+    sourceAccountId: '',
+    destinationAccountId: '',
+    amount: '',
     description: '',
     transactionDate: getToday(),
   }
@@ -199,6 +226,12 @@ function TransactionsPage() {
 
   const [submitting, setSubmitting] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [transferDialogOpen, setTransferDialogOpen] = useState(false)
+  const [transferForm, setTransferForm] = useState<TransferForm>(
+    createEmptyTransferForm,
+  )
+  const [transferError, setTransferError] = useState<string | null>(null)
+  const [splitRows, setSplitRows] = useState<SplitDraftRow[]>([])
   const [confirmDeleteTransaction, setConfirmDeleteTransaction] =
     useState<FinancialTransaction | null>(null)
 
@@ -362,6 +395,9 @@ function TransactionsPage() {
       merchant: transaction.merchant ?? '',
       description: transaction.description ?? '',
       transactionDate: transaction.transactionDate,
+      parentTransactionId: transaction.parentTransactionId
+        ? String(transaction.parentTransactionId)
+        : '',
     })
     setCreateErrors({})
     setCreateMessage(null)
@@ -391,6 +427,11 @@ function TransactionsPage() {
         merchant: createForm.merchant.trim() || undefined,
         description: createForm.description.trim() || undefined,
         transactionDate: createForm.transactionDate,
+        parentTransactionId:
+          createForm.transactionType === 'REFUND' &&
+          createForm.parentTransactionId.trim()
+            ? Number(createForm.parentTransactionId)
+            : undefined,
       }
 
       if (editingTransaction) {
@@ -476,6 +517,68 @@ function TransactionsPage() {
     }
   }
 
+  async function handleCreateTransfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    setTransferError(null)
+    try {
+      await transactionApi.createTransfer({
+        sourceAccountId: Number(transferForm.sourceAccountId),
+        destinationAccountId: Number(transferForm.destinationAccountId),
+        amount: Number(transferForm.amount),
+        description: transferForm.description.trim() || undefined,
+        transactionDate: transferForm.transactionDate,
+      })
+      setTransferDialogOpen(false)
+      setPageMessage('Transfer recorded between accounts.')
+      setCurrentPage(0)
+      refreshTransactions()
+    } catch (error: unknown) {
+      setTransferError(
+        getErrorMessage(error, 'The transfer could not be created.'),
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleSaveSplits() {
+    if (!selectedTransaction || splitRows.length === 0) {
+      return
+    }
+    setSubmitting(true)
+    setDetailsMessage(null)
+    try {
+      const updated = await transactionApi.updateSplits(
+        selectedTransaction.id,
+        {
+          version: selectedTransaction.version,
+          splits: splitRows.map((row) => ({
+            categoryId: Number(row.categoryId),
+            amount: Number(row.amount),
+            description: row.description.trim() || undefined,
+          })),
+        },
+      )
+      setSelectedTransaction(updated)
+      setSplitRows(
+        (updated.splits ?? []).map((split) => ({
+          categoryId: String(split.categoryId),
+          amount: String(split.amount),
+          description: split.description ?? '',
+        })),
+      )
+      setDetailsMessage('Transaction splits updated.')
+      refreshTransactions()
+    } catch (error: unknown) {
+      setDetailsMessage(
+        getErrorMessage(error, 'Transaction splits could not be saved.'),
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function openTransactionDetails(transactionId: number) {
     setSelectedTransaction(null)
     setSelectedCategoryId('')
@@ -488,6 +591,13 @@ function TransactionsPage() {
         await transactionApi.getTransaction(transactionId)
 
       setSelectedTransaction(transaction)
+      setSplitRows(
+        (transaction.splits ?? []).map((split) => ({
+          categoryId: String(split.categoryId),
+          amount: String(split.amount),
+          description: split.description ?? '',
+        })),
+      )
       setSelectedCategoryId(
         transaction.categoryId
           ? String(transaction.categoryId)
@@ -585,6 +695,28 @@ function TransactionsPage() {
           >
             <RefreshCw size={17} />
             Refresh
+          </button>
+
+          <button
+            className="button button--secondary"
+            disabled={activeAccounts.length < 2}
+            onClick={() => {
+              setTransferForm({
+                ...createEmptyTransferForm(),
+                sourceAccountId: activeAccounts[0]
+                  ? String(activeAccounts[0].id)
+                  : '',
+                destinationAccountId: activeAccounts[1]
+                  ? String(activeAccounts[1].id)
+                  : '',
+              })
+              setTransferError(null)
+              setTransferDialogOpen(true)
+            }}
+            type="button"
+          >
+            <ArrowLeftRight size={17} />
+            Transfer
           </button>
 
           <button
@@ -989,7 +1121,7 @@ function TransactionsPage() {
                       }
                       value={createForm.transactionType}
                     >
-                      {TRANSACTION_TYPES.map((type) => (
+                      {TRANSACTION_TYPES.filter((type) => type !== 'TRANSFER').map((type) => (
                         <option key={type} value={type}>
                           {formatLabel(type)}
                         </option>
@@ -1048,6 +1180,27 @@ function TransactionsPage() {
                   )}
                 </label>
               </div>
+
+              {createForm.transactionType === 'REFUND' && (
+                <label className="form-field">
+                  Original Expense ID (optional)
+                  <div className="form-control">
+                    <ReceiptText size={18} />
+                    <input
+                      min={1}
+                      onChange={(event) =>
+                        setCreateForm((current) => ({
+                          ...current,
+                          parentTransactionId: event.target.value,
+                        }))
+                      }
+                      placeholder="Optional expense transaction ID"
+                      type="number"
+                      value={createForm.parentTransactionId}
+                    />
+                  </div>
+                </label>
+              )}
 
               <label className="form-field">
                 Merchant
@@ -1221,6 +1374,96 @@ function TransactionsPage() {
                     </div>
                   )}
 
+                  {selectedTransaction.transactionType !== 'TRANSFER' && (
+                    <div className="transaction-splits">
+                      <div className="transaction-splits__header">
+                        <strong>Category splits</strong>
+                        <button
+                          className="button button--secondary"
+                          disabled={submitting}
+                          onClick={() =>
+                            setSplitRows((current) => [
+                              ...current,
+                              {
+                                categoryId: categories[0]
+                                  ? String(categories[0].id)
+                                  : '',
+                                amount: '',
+                                description: '',
+                              },
+                            ])
+                          }
+                          type="button"
+                        >
+                          Add split
+                        </button>
+                      </div>
+                      {splitRows.map((row, index) => (
+                        <div className="transaction-splits__row" key={index}>
+                          <select
+                            aria-label={`Split ${index + 1} category`}
+                            onChange={(event) =>
+                              setSplitRows((current) =>
+                                current.map((item, idx) =>
+                                  idx === index
+                                    ? { ...item, categoryId: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                            value={row.categoryId}
+                          >
+                            <option value="">Category</option>
+                            {categories.map((category) => (
+                              <option key={category.id} value={category.id}>
+                                {category.name}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            aria-label={`Split ${index + 1} amount`}
+                            min="0.01"
+                            onChange={(event) =>
+                              setSplitRows((current) =>
+                                current.map((item, idx) =>
+                                  idx === index
+                                    ? { ...item, amount: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                            placeholder="Amount"
+                            step="0.01"
+                            type="number"
+                            value={row.amount}
+                          />
+                          <button
+                            className="button button--secondary"
+                            disabled={submitting}
+                            onClick={() =>
+                              setSplitRows((current) =>
+                                current.filter((_, idx) => idx !== index),
+                              )
+                            }
+                            type="button"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                      {splitRows.length > 0 && (
+                        <button
+                          className="button button--primary"
+                          disabled={submitting}
+                          onClick={() => void handleSaveSplits()}
+                          type="button"
+                        >
+                          Save splits
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   <form
                     className="category-override-form"
                     onSubmit={handleCategoryOverride}
@@ -1306,6 +1549,154 @@ function TransactionsPage() {
                 </div>
               )
             )}
+          </section>
+        </div>
+      )}
+
+      {transferDialogOpen && (
+        <div className="modal-backdrop" role="presentation">
+          <section
+            aria-labelledby="transfer-dialog-title"
+            aria-modal="true"
+            className="transaction-dialog"
+            role="dialog"
+          >
+            <header className="transaction-dialog__header">
+              <div>
+                <p className="eyebrow">Internal transfer</p>
+                <h2 id="transfer-dialog-title">Transfer between accounts</h2>
+              </div>
+              <button
+                aria-label="Close transfer dialog"
+                className="icon-button"
+                onClick={() => !submitting && setTransferDialogOpen(false)}
+                type="button"
+              >
+                <X size={21} />
+              </button>
+            </header>
+
+            <form
+              className="transaction-dialog__form"
+              onSubmit={(event) => void handleCreateTransfer(event)}
+            >
+              {transferError && (
+                <div className="form-message form-message--error" role="alert">
+                  {transferError}
+                </div>
+              )}
+
+              <label className="form-field">
+                From account
+                <AccountPicker
+                  accounts={activeAccounts}
+                  value={transferForm.sourceAccountId}
+                  onChange={(nextAccountId) =>
+                    setTransferForm((current) => ({
+                      ...current,
+                      sourceAccountId: nextAccountId,
+                    }))
+                  }
+                  placeholder="Select source account"
+                  required
+                  ariaLabel="Source account"
+                />
+              </label>
+
+              <label className="form-field">
+                To account
+                <AccountPicker
+                  accounts={activeAccounts}
+                  value={transferForm.destinationAccountId}
+                  onChange={(nextAccountId) =>
+                    setTransferForm((current) => ({
+                      ...current,
+                      destinationAccountId: nextAccountId,
+                    }))
+                  }
+                  placeholder="Select destination account"
+                  required
+                  ariaLabel="Destination account"
+                />
+              </label>
+
+              <label className="form-field">
+                Amount
+                <div className="form-control">
+                  <CircleDollarSign size={18} />
+                  <input
+                    min="0.01"
+                    onChange={(event) =>
+                      setTransferForm((current) => ({
+                        ...current,
+                        amount: event.target.value,
+                      }))
+                    }
+                    placeholder="0.00"
+                    required
+                    step="0.01"
+                    type="number"
+                    value={transferForm.amount}
+                  />
+                </div>
+              </label>
+
+              <label className="form-field">
+                Date
+                <div className="form-control">
+                  <CalendarDays size={18} />
+                  <input
+                    max={getToday()}
+                    onChange={(event) =>
+                      setTransferForm((current) => ({
+                        ...current,
+                        transactionDate: event.target.value,
+                      }))
+                    }
+                    required
+                    type="date"
+                    value={transferForm.transactionDate}
+                  />
+                </div>
+              </label>
+
+              <label className="form-field">
+                Description
+                <div className="form-control">
+                  <ReceiptText size={18} />
+                  <input
+                    maxLength={500}
+                    onChange={(event) =>
+                      setTransferForm((current) => ({
+                        ...current,
+                        description: event.target.value,
+                      }))
+                    }
+                    placeholder="Optional note"
+                    type="text"
+                    value={transferForm.description}
+                  />
+                </div>
+              </label>
+
+              <footer className="transaction-dialog__actions">
+                <button
+                  className="button button--secondary"
+                  disabled={submitting}
+                  onClick={() => setTransferDialogOpen(false)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button
+                  className="button button--primary"
+                  disabled={submitting}
+                  type="submit"
+                >
+                  {submitting ? 'Transferring...' : 'Create transfer'}
+                </button>
+              </footer>
+            </form>
           </section>
         </div>
       )}

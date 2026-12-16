@@ -83,6 +83,26 @@ public class FinancialTransactionController {
                 .body(csvBytes);
     }
 
+    @PostMapping("/transfers")
+    @Operation(summary = "Create transfer", description = "Creates a linked transfer between two user accounts without affecting spending budgets or cash flow")
+    public ResponseEntity<TransferCreateResponse> createTransfer(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @Valid @RequestBody TransferCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(transactionService.createTransfer(principal.getUserId(), request));
+    }
+
+    @PutMapping("/{transactionId}/splits")
+    @Operation(summary = "Split transaction", description = "Splits a transaction across multiple categories with exact sum validation")
+    public ResponseEntity<FinancialTransactionResponse> updateSplits(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable Long transactionId,
+            @Valid @RequestBody TransactionSplitsUpdateRequest request) {
+        return ResponseEntity.ok(
+                transactionService.updateSplits(principal.getUserId(), transactionId, request)
+        );
+    }
+
     @PatchMapping("/{transactionId}/category")
     @Operation(summary = "Override transaction category", description = "Manually assigns a category and prevents automatic categorization from overwriting it")
     public ResponseEntity<FinancialTransactionResponse> overrideCategory(

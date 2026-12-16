@@ -701,4 +701,133 @@ class FinancialTransactionServiceTest {
         assertThatThrownBy(() -> transactionService.createTransaction(7L, secondRequest, "key-1"))
                 .isInstanceOf(IdempotencyKeyConflictException.class);
     }
+
+    @Test
+    void createTransferDebitsSourceAndCreditsDestinationWithoutOutbox() {
+        FinancialAccount source = createActiveAccount(new BigDecimal("1000.00"));
+        ReflectionTestUtils.setField(source, "id", 15L);
+        source.setName("Checking");
+
+        FinancialAccount destination = createActiveAccount(new BigDecimal("200.00"));
+        ReflectionTestUtils.setField(destination, "id", 16L);
+        destination.setName("Savings");
+
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L)).thenReturn(Optional.of(source));
+        when(accountRepository.findByIdAndUserIdForUpdate(16L, 7L)).thenReturn(Optional.of(destination));
+        when(transactionRepository.saveAndFlush(any(FinancialTransaction.class))).thenAnswer(invocation -> {
+            FinancialTransaction saved = invocation.getArgument(0);
+            if (saved.getAccount().getId().equals(15L)) {
+                ReflectionTestUtils.setField(saved, "id", 101L);
+            } else {
+                ReflectionTestUtils.setField(saved, "id", 102L);
+            }
+            return saved;
+        });
+        FinancialTransactionResponse dummyResponse = new FinancialTransactionResponse(
+                101L, 15L, "Checking", null, null, TransactionType.TRANSFER,
+                new BigDecimal("250.00"), "Transfer to Savings", null, LocalDate.of(2026, 8, 3),
+                ProcessingStatus.PROCESSED, TransactionSource.MANUAL, false, 0L, null, null
+        );
+        when(transactionMapper.toResponse(any(FinancialTransaction.class))).thenReturn(dummyResponse);
+
+        TransferCreateRequest request = new TransferCreateRequest();
+        request.setSourceAccountId(15L);
+        request.setDestinationAccountId(16L);
+        request.setAmount(new BigDecimal("250.00"));
+        request.setTransactionDate(LocalDate.of(2026, 8, 3));
+
+        TransferCreateResponse response = transactionService.createTransfer(7L, request);
+
+        assertThat(response.getTransferGroupId()).isNotNull();
+        assertThat(source.getCurrentBalance()).isEqualByComparingTo("750.00");
+        assertThat(destination.getCurrentBalance()).isEqualByComparingTo("450.00");
+        verifyNoInteractions(outboxEventWriter);
+    }
+
+    @Test
+    void updateSplitsValidatesExactSumAndEmitsBudgetOutboxEvents() {
+        FinancialAccount account = createActiveAccount(new BigDecimal("1000.00"));
+        FinancialTransaction tx = FinancialTransaction.createManual(
+                account, TransactionType.EXPENSE, new BigDecimal("100.00"),
+                "Target", "Receipt", LocalDate.of(2026, 8, 3)
+        );
+        ReflectionTestUtils.setField(tx, "id", 41L);
+        ReflectionTestUtils.setField(tx, "version", 0L);
+        tx.markProcessed();
+
+        Category groceries = org.mockito.Mockito.mock(Category.class);
+        when(groceries.getId()).thenReturn(2L);
+        when(groceries.getUserId()).thenReturn(null);
+        Category household = org.mockito.Mockito.mock(Category.class);
+        when(household.getId()).thenReturn(3L);
+        when(household.getUserId()).thenReturn(null);
+
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.of(tx));
+        when(categoryRepository.findById(2L)).thenReturn(Optional.of(groceries));
+        when(categoryRepository.findById(3L)).thenReturn(Optional.of(household));
+        when(transactionMapper.toResponse(tx)).thenReturn(new FinancialTransactionResponse(
+                41L, 15L, "Checking", null, null, TransactionType.EXPENSE,
+                new BigDecimal("100.00"), "Target", "Receipt", LocalDate.of(2026, 8, 3),
+                ProcessingStatus.PROCESSED, TransactionSource.MANUAL, false, 0L, null, null
+        ));
+
+        TransactionSplitItemRequest item1 = new TransactionSplitItemRequest();
+        item1.setCategoryId(2L);
+        item1.setAmount(new BigDecimal("60.00"));
+        TransactionSplitItemRequest item2 = new TransactionSplitItemRequest();
+        item2.setCategoryId(3L);
+        item2.setAmount(new BigDecimal("40.00"));
+
+        TransactionSplitsUpdateRequest request = new TransactionSplitsUpdateRequest();
+        request.setVersion(0L);
+        request.setSplits(List.of(item1, item2));
+
+        transactionService.updateSplits(7L, 41L, request);
+
+        assertThat(tx.getSplits()).hasSize(2);
+        verify(outboxEventWriter).writeTransactionProcessingRequested(
+                41L, 7L, TransactionProcessingReason.BUDGET_CHANGED, 2L, LocalDate.of(2026, 8, 3), null, null);
+        verify(outboxEventWriter).writeTransactionProcessingRequested(
+                41L, 7L, TransactionProcessingReason.BUDGET_CHANGED, 3L, LocalDate.of(2026, 8, 3), null, null);
+    }
+
+    @Test
+    void createRefundCreditsAccountAndInheritsParentCategory() {
+        FinancialAccount account = createActiveAccount(new BigDecimal("500.00"));
+        Category groceries = org.mockito.Mockito.mock(Category.class);
+
+        FinancialTransaction parent = FinancialTransaction.createManual(
+                account, TransactionType.EXPENSE, new BigDecimal("80.00"),
+                "Publix", "Groceries", LocalDate.of(2026, 8, 1)
+        );
+        ReflectionTestUtils.setField(parent, "id", 30L);
+        parent.overrideCategory(groceries);
+
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L)).thenReturn(Optional.of(account));
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(30L, 7L)).thenReturn(Optional.of(parent));
+        mockTransactionSaveWithId(45L);
+        when(transactionMapper.toResponse(any(FinancialTransaction.class))).thenAnswer(inv -> {
+            FinancialTransaction saved = inv.getArgument(0);
+            return new FinancialTransactionResponse(
+                    saved.getId(), 15L, "Checking", 2L, "Groceries", saved.getTransactionType(),
+                    saved.getAmount(), saved.getMerchant(), saved.getDescription(), saved.getTransactionDate(),
+                    saved.getProcessingStatus(), saved.getSource(), saved.isManualCategoryOverride(),
+                    0L, null, null
+            );
+        });
+
+        FinancialTransactionCreateRequest request = new FinancialTransactionCreateRequest();
+        request.setAccountId(15L);
+        request.setTransactionType(TransactionType.REFUND);
+        request.setAmount(new BigDecimal("25.00"));
+        request.setMerchant("Publix");
+        request.setTransactionDate(LocalDate.of(2026, 8, 4));
+        request.setParentTransactionId(30L);
+
+        FinancialTransactionResponse response = transactionService.createTransaction(7L, request);
+
+        assertThat(response.getTransactionType()).isEqualTo(TransactionType.REFUND);
+        assertThat(response.getCategoryId()).isEqualTo(2L);
+        assertThat(account.getCurrentBalance()).isEqualByComparingTo("525.00");
+    }
 }

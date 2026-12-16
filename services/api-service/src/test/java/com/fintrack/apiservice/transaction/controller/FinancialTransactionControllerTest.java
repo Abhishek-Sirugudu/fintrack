@@ -776,6 +776,56 @@ class FinancialTransactionControllerTest {
                         .bytes(csvBytes));
     }
 
+    @Test
+    void createTransferReturnsCreated() throws Exception {
+        java.util.UUID groupId = java.util.UUID.randomUUID();
+        FinancialTransactionResponse src = createResponse();
+        FinancialTransactionResponse dst = createResponse();
+        when(transactionService.createTransfer(eq(7L), any(TransferCreateRequest.class)))
+                .thenReturn(new TransferCreateResponse(groupId, src, dst));
+
+        mockMvc.perform(
+                        post("/api/v1/transactions/transfers")
+                                .header("Authorization", "Bearer valid-token")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                          "sourceAccountId": 15,
+                                          "destinationAccountId": 16,
+                                          "amount": 250.00,
+                                          "description": "Monthly savings transfer",
+                                          "transactionDate": "2026-08-03"
+                                        }
+                                        """)
+                )
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.transferGroupId").value(groupId.toString()))
+                .andExpect(jsonPath("$.sourceTransaction.id").value(41));
+    }
+
+    @Test
+    void updateSplitsReturnsOk() throws Exception {
+        when(transactionService.updateSplits(eq(7L), eq(41L), any(TransactionSplitsUpdateRequest.class)))
+                .thenReturn(createOverriddenCategoryResponse());
+
+        mockMvc.perform(
+                        put("/api/v1/transactions/41/splits")
+                                .header("Authorization", "Bearer valid-token")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                          "version": 1,
+                                          "splits": [
+                                            { "categoryId": 2, "amount": 50.00, "description": "Groceries" },
+                                            { "categoryId": 3, "amount": 33.42, "description": "Household" }
+                                          ]
+                                        }
+                                        """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(41));
+    }
+
     private FinancialTransactionResponse createOverriddenCategoryResponse() {
         return new FinancialTransactionResponse(
                 41L,

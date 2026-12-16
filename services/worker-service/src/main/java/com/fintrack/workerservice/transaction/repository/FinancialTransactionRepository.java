@@ -25,17 +25,46 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
                                                      @Param("userId") Long userId);
 
     @Query(value = """
-            SELECT COALESCE(SUM(ft.amount), 0)
-            FROM financial_transaction ft
-            JOIN financial_account fa
-              ON fa.id = ft.account_id
-            WHERE fa.user_id = :userId
-              AND ft.category_id = :categoryId
-              AND ft.deleted_at IS NULL
-              AND ft.transaction_type = 'EXPENSE'
-              AND ft.processing_status = 'PROCESSED'
-              AND ft.transaction_date >= :monthStart
-              AND ft.transaction_date < :nextMonthStart
+            SELECT COALESCE((
+                SELECT SUM(
+                    CASE
+                        WHEN ft.transaction_type = 'EXPENSE' THEN ft.amount
+                        WHEN ft.transaction_type = 'REFUND' THEN -ft.amount
+                        ELSE 0
+                    END
+                )
+                FROM financial_transaction ft
+                JOIN financial_account fa
+                  ON fa.id = ft.account_id
+                WHERE fa.user_id = :userId
+                  AND ft.category_id = :categoryId
+                  AND ft.deleted_at IS NULL
+                  AND ft.transaction_type IN ('EXPENSE', 'REFUND')
+                  AND ft.processing_status = 'PROCESSED'
+                  AND ft.transaction_date >= :monthStart
+                  AND ft.transaction_date < :nextMonthStart
+                  AND NOT EXISTS (
+                      SELECT 1 FROM financial_transaction_split s WHERE s.transaction_id = ft.id
+                  )
+            ), 0) + COALESCE((
+                SELECT SUM(
+                    CASE
+                        WHEN ft.transaction_type = 'EXPENSE' THEN s.amount
+                        WHEN ft.transaction_type = 'REFUND' THEN -s.amount
+                        ELSE 0
+                    END
+                )
+                FROM financial_transaction_split s
+                JOIN financial_transaction ft ON ft.id = s.transaction_id
+                JOIN financial_account fa ON fa.id = ft.account_id
+                WHERE fa.user_id = :userId
+                  AND s.category_id = :categoryId
+                  AND ft.deleted_at IS NULL
+                  AND ft.transaction_type IN ('EXPENSE', 'REFUND')
+                  AND ft.processing_status = 'PROCESSED'
+                  AND ft.transaction_date >= :monthStart
+                  AND ft.transaction_date < :nextMonthStart
+            ), 0)
             """, nativeQuery = true)
     BigDecimal sumProcessedExpenses(@Param("userId") Long userId,
                                     @Param("categoryId") Long categoryId,

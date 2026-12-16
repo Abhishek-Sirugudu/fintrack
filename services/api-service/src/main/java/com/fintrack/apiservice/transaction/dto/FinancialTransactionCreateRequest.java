@@ -39,4 +39,7 @@ public class FinancialTransactionCreateRequest {
     @NotNull(message = "Transaction date is required")
     @NotFutureDateUtc(message = "Transaction date cannot be in the future")
     private LocalDate transactionDate;
+
+    @Positive(message = "Parent transaction ID must be positive")
+    private Long parentTransactionId;
 }

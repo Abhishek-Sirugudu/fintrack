@@ -1,4 +1,9 @@
-export const TRANSACTION_TYPES = ['INCOME', 'EXPENSE'] as const
+export const TRANSACTION_TYPES = [
+  'INCOME',
+  'EXPENSE',
+  'TRANSFER',
+  'REFUND',
+] as const
 export const PROCESSING_STATUSES = [
   'PENDING',
   'PROCESSED',
@@ -8,6 +13,14 @@ export const PROCESSING_STATUSES = [
 export type TransactionType = (typeof TRANSACTION_TYPES)[number]
 export type ProcessingStatus = (typeof PROCESSING_STATUSES)[number]
 export type TransactionSource = 'MANUAL' | 'IMPORT'
+
+export interface FinancialTransactionSplit {
+  id: number
+  categoryId: number
+  categoryName: string
+  amount: number
+  description: string | null
+}
 
 export interface FinancialTransaction {
   id: number
@@ -25,6 +38,9 @@ export interface FinancialTransaction {
   manualCategoryOverride: boolean
   needsReview?: boolean
   failureReason?: string | null
+  transferGroupId?: string | null
+  parentTransactionId?: number | null
+  splits?: FinancialTransactionSplit[]
   version: number
   createdAt: string
   updatedAt: string
@@ -37,6 +53,32 @@ export interface FinancialTransactionCreateRequest {
   merchant?: string
   description?: string
   transactionDate: string
+  parentTransactionId?: number
+}
+
+export interface TransferCreateRequest {
+  sourceAccountId: number
+  destinationAccountId: number
+  amount: number
+  description?: string
+  transactionDate: string
+}
+
+export interface TransferCreateResponse {
+  transferGroupId: string
+  sourceTransaction: FinancialTransaction
+  destinationTransaction: FinancialTransaction
+}
+
+export interface TransactionSplitItemRequest {
+  categoryId: number
+  amount: number
+  description?: string
+}
+
+export interface TransactionSplitsUpdateRequest {
+  version: number
+  splits: TransactionSplitItemRequest[]
 }
 
 export interface FinancialTransactionUpdateRequest

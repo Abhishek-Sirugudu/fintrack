@@ -12,6 +12,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Table(name = "financial_transaction")
@@ -79,6 +82,17 @@ public class FinancialTransaction {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Column(name = "transfer_group_id")
+    private UUID transferGroupId;
+
+    @Column(name = "parent_transaction_id")
+    private Long parentTransactionId;
+
+    @OneToMany(mappedBy = "transaction", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
+    @org.hibernate.annotations.BatchSize(size = 50)
+    private List<FinancialTransactionSplit> splits = new ArrayList<>();
+
     public static FinancialTransaction createManual(
             FinancialAccount account,
             TransactionType transactionType,
@@ -102,6 +116,70 @@ public class FinancialTransaction {
         transaction.manualCategoryOverride = false;
 
         return transaction;
+    }
+
+    public static FinancialTransaction createManual(
+            FinancialAccount account,
+            TransactionType transactionType,
+            BigDecimal amount,
+            String merchant,
+            String description,
+            LocalDate transactionDate,
+            Long parentTransactionId,
+            Category initialCategory
+    ) {
+        FinancialTransaction transaction = createManual(
+                account,
+                transactionType,
+                amount,
+                merchant,
+                description,
+                transactionDate
+        );
+        transaction.parentTransactionId = parentTransactionId;
+        if (initialCategory != null) {
+            transaction.category = initialCategory;
+            transaction.manualCategoryOverride = true;
+        }
+        return transaction;
+    }
+
+    public static FinancialTransaction createTransferLeg(
+            FinancialAccount account,
+            BigDecimal amount,
+            String merchant,
+            String description,
+            LocalDate transactionDate,
+            UUID transferGroupId
+    ) {
+        FinancialTransaction transaction = createManual(
+                account,
+                TransactionType.TRANSFER,
+                amount,
+                merchant,
+                description,
+                transactionDate
+        );
+        transaction.transferGroupId = transferGroupId;
+        transaction.processingStatus = ProcessingStatus.PROCESSED;
+        return transaction;
+    }
+
+    public void linkTransferSourceLeg(Long sourceTransactionId) {
+        this.parentTransactionId = sourceTransactionId;
+    }
+
+    public void replaceSplits(List<FinancialTransactionSplit> newSplits) {
+        this.splits.clear();
+        this.splits.addAll(newSplits);
+    }
+
+    public boolean isTransfer() {
+        return this.transactionType == TransactionType.TRANSFER;
+    }
+
+    public boolean isRefund() {
+        return this.transactionType == TransactionType.REFUND;
     }
 
     public void updateDescription(String description) {

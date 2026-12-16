@@ -144,7 +144,6 @@ function ImportsPage() {
 
   useEffect(() => {
     let active = true
-    setHistoryLoading(true)
 
     transactionImportApi
       .getImports(historyPage, 10)
@@ -225,11 +224,11 @@ function ImportsPage() {
       return
     }
     let active = true
-    setLookupId(rawImportId)
     transactionImportApi
       .getImport(parsedId)
       .then((response) => {
         if (active) {
+          setLookupId(rawImportId)
           setTrackedImport(response)
           setLookupError(null)
         }
@@ -348,6 +347,7 @@ function ImportsPage() {
       setSearchParams({ importId: String(response.id) }, { replace: true })
       setSelectedFile(null)
       setPollingError(null)
+      setHistoryLoading(true)
       setHistoryPage(0)
       setHistoryReloadKey((current) => current + 1)
     } catch (error) {
@@ -405,6 +405,7 @@ function ImportsPage() {
       if (trackedImport?.id === importId) {
         setTrackedImport(updated)
       }
+      setHistoryLoading(true)
       setHistoryReloadKey((current) => current + 1)
     } catch (error) {
       const message = getErrorMessage(error, 'The import could not be retried.')
@@ -435,6 +436,7 @@ function ImportsPage() {
       if (trackedImport?.id === importId) {
         setTrackedImport(updated)
       }
+      setHistoryLoading(true)
       setHistoryReloadKey((current) => current + 1)
     } catch (error) {
       const message = getErrorMessage(error, 'The import could not be undone.')
@@ -964,7 +966,10 @@ function ImportsPage() {
           <button
             className="button button--secondary"
             disabled={historyLoading}
-            onClick={() => setHistoryReloadKey((current) => current + 1)}
+            onClick={() => {
+              setHistoryLoading(true)
+              setHistoryReloadKey((current) => current + 1)
+            }}
             type="button"
           >
             <RefreshCw size={16} />
@@ -1053,7 +1058,10 @@ function ImportsPage() {
                   <button
                     className="button button--secondary"
                     disabled={importHistory.first}
-                    onClick={() => setHistoryPage((p) => Math.max(0, p - 1))}
+                    onClick={() => {
+                      setHistoryLoading(true)
+                      setHistoryPage((p) => Math.max(0, p - 1))
+                    }}
                     type="button"
                   >
                     Previous
@@ -1061,7 +1069,10 @@ function ImportsPage() {
                   <button
                     className="button button--secondary"
                     disabled={importHistory.last}
-                    onClick={() => setHistoryPage((p) => p + 1)}
+                    onClick={() => {
+                      setHistoryLoading(true)
+                      setHistoryPage((p) => p + 1)
+                    }}
                     type="button"
                   >
                     Next

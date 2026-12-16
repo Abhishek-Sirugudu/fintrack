@@ -147,9 +147,13 @@ class BudgetOptimisticLockingIntegrationTest {
                     password_hash,
                     currency,
                     user_role,
+                    active,
+                    token_version,
+                    email_verified,
+                    totp_enabled,
                     created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, clock_timestamp())
+                VALUES (?, ?, ?, ?, ?, ?, true, 0, true, false, clock_timestamp())
                 """,
                 USER_ID,
                 "optimistic-lock-user",

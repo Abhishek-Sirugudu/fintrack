@@ -252,9 +252,13 @@ class SpendingSummaryRepositoryIntegrationTest {
                     password_hash,
                     currency,
                     user_role,
+                    active,
+                    token_version,
+                    email_verified,
+                    totp_enabled,
                     created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, clock_timestamp())
+                VALUES (?, ?, ?, ?, ?, ?, true, 0, true, false, clock_timestamp())
                 """,
                 userId,
                 username,
@@ -356,13 +360,14 @@ class SpendingSummaryRepositoryIntegrationTest {
                     processing_status,
                     source,
                     manual_category_override,
+                    needs_review,
                     version,
                     created_at,
                     updated_at
                 )
                 VALUES (
                     ?, ?, ?, ?, ?, ?, ?, ?,
-                    FALSE, 0,
+                    FALSE, FALSE, 0,
                     clock_timestamp(),
                     clock_timestamp()
                 )

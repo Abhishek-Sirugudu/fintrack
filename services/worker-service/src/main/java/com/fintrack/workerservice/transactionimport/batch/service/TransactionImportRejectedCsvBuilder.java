@@ -30,6 +30,17 @@ public class TransactionImportRejectedCsvBuilder {
 
     private String escapeCsvField(String value) {
         Objects.requireNonNull(value, "CSV field value is required");
-        return "\"" + value.replace("\"", "\"\"") + "\"";
+        String sanitized = sanitizeFormulaInjection(value);
+        return "\"" + sanitized.replace("\"", "\"\"") + "\"";
+    }
+
+    private String sanitizeFormulaInjection(String value) {
+        if (!value.isEmpty()) {
+            char first = value.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@') {
+                return "'" + value;
+            }
+        }
+        return value;
     }
 }

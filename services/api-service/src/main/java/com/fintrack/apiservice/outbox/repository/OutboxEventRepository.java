@@ -1,6 +1,7 @@
 package com.fintrack.apiservice.outbox.repository;
 
 import com.fintrack.apiservice.outbox.entity.OutboxEvent;
+import com.fintrack.apiservice.outbox.entity.OutboxEventStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -39,4 +40,10 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
             """, nativeQuery = true)
     List<OutboxEvent> findStaleProcessingForUpdate(@Param("staleBefore") Instant staleBefore,
                                                    @Param("batchSize") int batchSize);
+
+    List<OutboxEvent> findByStatusOrderByCreatedAtDescIdDesc(OutboxEventStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT event FROM OutboxEvent event WHERE event.status = :status ORDER BY event.id ASC")
+    List<OutboxEvent> findAllByStatusForUpdate(@Param("status") OutboxEventStatus status);
 }

@@ -1,6 +1,8 @@
 package com.fintrack.apiservice.common.ratelimit;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -10,6 +12,7 @@ import java.util.Objects;
 @Component
 public class ClientIpAddressResolver {
 
+    private static final Logger log = LoggerFactory.getLogger(ClientIpAddressResolver.class);
     private static final String CLOUDFRONT_VIEWER_ADDRESS = "CloudFront-Viewer-Address";
 
     private final boolean trustCloudFrontViewerAddress;
@@ -21,19 +24,31 @@ public class ClientIpAddressResolver {
     public String resolve(HttpServletRequest request) {
         Objects.requireNonNull(request, "request must not be null");
 
+        String remoteAddress = request.getRemoteAddr();
+
         if (!trustCloudFrontViewerAddress) {
-            return request.getRemoteAddr();
+            log.debug("Resolved client IP {} from remoteAddr (CloudFront header not trusted)", remoteAddress);
+            return remoteAddress;
         }
 
         String viewerAddress = request.getHeader(CLOUDFRONT_VIEWER_ADDRESS);
 
         if (!StringUtils.hasText(viewerAddress)) {
-            return request.getRemoteAddr();
+            log.debug("Resolved client IP {} from remoteAddr ({} header absent)", remoteAddress, CLOUDFRONT_VIEWER_ADDRESS);
+            return remoteAddress;
         }
 
         String clientIpAddress = extractIpAddress(viewerAddress.trim());
 
-        return clientIpAddress != null ? clientIpAddress : request.getRemoteAddr();
+        if (clientIpAddress != null) {
+            log.debug("Resolved client IP {} from {} header (remoteAddr={})",
+                    clientIpAddress, CLOUDFRONT_VIEWER_ADDRESS, remoteAddress);
+            return clientIpAddress;
+        }
+
+        log.debug("Resolved client IP {} from remoteAddr (malformed {} header={})",
+                remoteAddress, CLOUDFRONT_VIEWER_ADDRESS, viewerAddress);
+        return remoteAddress;
     }
 
     private String extractIpAddress(String viewerAddress) {

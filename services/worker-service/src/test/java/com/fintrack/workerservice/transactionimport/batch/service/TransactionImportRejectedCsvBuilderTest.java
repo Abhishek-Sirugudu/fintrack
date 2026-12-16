@@ -92,4 +92,20 @@ class TransactionImportRejectedCsvBuilderTest {
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("Rejected row is required");
     }
+
+    @Test
+    void buildNeutralizesFormulaInjectionCells() {
+        List<TransactionImportRejectedRowStaging> rejectedRows = List.of(
+                TransactionImportRejectedRowStaging.create(IMPORT_ID, 2, "=CMD|'/C calc'!A0", "+danger"),
+                TransactionImportRejectedRowStaging.create(IMPORT_ID, 3, "-1+1", "@SUM(1+1)")
+        );
+
+        String csv = new String(csvBuilder.build(rejectedRows), StandardCharsets.UTF_8);
+
+        assertThat(csv).isEqualTo(
+                "row_number,raw_record,failure_reason\n"
+                        + "2,\"'=CMD|'/C calc'!A0\",\"'+danger\"\n"
+                        + "3,\"'-1+1\",\"'@SUM(1+1)\"\n"
+        );
+    }
 }

@@ -159,6 +159,19 @@ public class OutboxEvent {
         this.lastError = "Recovered stale relay claim";
     }
 
+    public void requeue(Instant availableAt) {
+        if (status != OutboxEventStatus.FAILED) {
+            throw new IllegalStateException("Only failed outbox events can be requeued");
+        }
+
+        this.status = OutboxEventStatus.PENDING;
+        this.attemptCount = 0;
+        this.availableAt = Objects.requireNonNull(availableAt, "Available at is required");
+        this.lockedAt = null;
+        this.lockOwner = null;
+        this.lastError = null;
+    }
+
     private void validateClaimOwner(String requestedLockOwner) {
         if (status != OutboxEventStatus.PROCESSING) {
             throw new IllegalStateException("Outbox event is not being processed");

@@ -68,10 +68,16 @@ public class FintrackUserService {
                         new FintrackUserNotFoundException(id)
                 );
 
-        Optional<FintrackUser> optionalUser = repository.findByUsername(request.getUsername());
+        Optional<FintrackUser> optionalUser = repository.findByUsernameIgnoreCase(request.getUsername());
         if (optionalUser.isPresent() && !optionalUser.get().getId().equals(id)) {
             throw new UsernameAlreadyExistsException(request.getUsername());
         }
+
+        repository.findByEmailIgnoreCase(request.getEmail())
+                .filter(existingUser -> !existingUser.getId().equals(id))
+                .ifPresent(existingUser -> {
+                    throw new EmailAlreadyExistsException(request.getEmail());
+                });
 
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
@@ -89,7 +95,7 @@ public class FintrackUserService {
                         new FintrackUserNotFoundException(currentUsername)
                 );
 
-        repository.findByEmail(request.getEmail())
+        repository.findByEmailIgnoreCase(request.getEmail())
                 .filter(existingUser ->
                         !existingUser.getId().equals(user.getId())
                 )

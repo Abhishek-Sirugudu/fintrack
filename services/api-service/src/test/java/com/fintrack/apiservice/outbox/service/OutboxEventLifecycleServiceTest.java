@@ -135,6 +135,49 @@ class OutboxEventLifecycleServiceTest {
         assertThat(staleBeforeCaptor.getValue()).isBefore(Instant.now());
     }
 
+    @Test
+    void calculateBackoffDelayGrowsExponentiallyAndCapsAtMaxRetryDelay() {
+        Duration base = Duration.ofSeconds(30);
+        Duration max = Duration.ofHours(1);
+
+        assertThat(OutboxEventLifecycleService.calculateBackoffDelay(base, max, 1)).isEqualTo(Duration.ofSeconds(30));
+        assertThat(OutboxEventLifecycleService.calculateBackoffDelay(base, max, 2)).isEqualTo(Duration.ofSeconds(60));
+        assertThat(OutboxEventLifecycleService.calculateBackoffDelay(base, max, 3)).isEqualTo(Duration.ofSeconds(120));
+        assertThat(OutboxEventLifecycleService.calculateBackoffDelay(base, max, 8)).isEqualTo(Duration.ofHours(1));
+        assertThat(OutboxEventLifecycleService.calculateBackoffDelay(base, max, 20)).isEqualTo(Duration.ofHours(1));
+    }
+
+    @Test
+    void requeueFailedEventResetsStatusAndAttemptCount() {
+        OutboxEvent event = createClaimedEvent("api-instance-1");
+        event.markFailed("api-instance-1", "SQS error");
+        when(outboxEventRepository.findByIdForUpdate(51L)).thenReturn(Optional.of(event));
+
+        var response = lifecycleService.requeueFailedEvent(51L);
+
+        assertThat(response.status()).isEqualTo(OutboxEventStatus.PENDING);
+        assertThat(response.attemptCount()).isZero();
+        assertThat(response.lastError()).isNull();
+        assertThat(event.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
+    }
+
+    @Test
+    void requeueAllFailedEventsResetsAllFailedEvents() {
+        OutboxEvent first = createClaimedEvent("api-instance-1");
+        first.markFailed("api-instance-1", "SQS error 1");
+        OutboxEvent second = createClaimedEvent("api-instance-1");
+        second.markFailed("api-instance-1", "SQS error 2");
+
+        when(outboxEventRepository.findAllByStatusForUpdate(OutboxEventStatus.FAILED))
+                .thenReturn(List.of(first, second));
+
+        int count = lifecycleService.requeueAllFailedEvents();
+
+        assertThat(count).isEqualTo(2);
+        assertThat(first.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
+        assertThat(second.getStatus()).isEqualTo(OutboxEventStatus.PENDING);
+    }
+
     private OutboxEvent createClaimedEvent(String lockOwner) {
         UUID eventId = UUID.randomUUID();
 

@@ -18,8 +18,25 @@ data "aws_cloudfront_cache_policy" "caching_disabled" {
   name = "Managed-CachingDisabled"
 }
 
-data "aws_cloudfront_origin_request_policy" "all_viewer_except_host" {
-  name = "Managed-AllViewerExceptHostHeader"
+resource "aws_cloudfront_origin_request_policy" "backend_api" {
+  name    = "${local.resource_prefix}-backend-origin-request-policy"
+  comment = "Forwards viewer headers, CloudFront-Viewer-Address, cookies, and query strings to the API ALB."
+
+  cookies_config {
+    cookie_behavior = "all"
+  }
+
+  headers_config {
+    header_behavior = "allViewerAndWhitelistCloudFront"
+
+    headers {
+      items = ["CloudFront-Viewer-Address"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "all"
+  }
 }
 
 resource "aws_cloudfront_origin_access_control" "frontend" {
@@ -100,7 +117,7 @@ resource "aws_cloudfront_distribution" "frontend" {
       allowed_methods          = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
       cached_methods           = ["GET", "HEAD", "OPTIONS"]
       cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled.id
-      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+      origin_request_policy_id = aws_cloudfront_origin_request_policy.backend_api.id
       compress                 = true
     }
   }

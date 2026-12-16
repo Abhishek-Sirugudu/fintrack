@@ -24,8 +24,9 @@ import static org.mockito.Mockito.when;
 class OutboxRelaySchedulerTest {
 
     private static final int BATCH_SIZE = 10;
-    private static final int MAX_ATTEMPTS = 3;
+    private static final int MAX_ATTEMPTS = 20;
     private static final Duration RETRY_DELAY = Duration.ofSeconds(30);
+    private static final Duration MAX_RETRY_DELAY = Duration.ofHours(1);
     private static final Duration CLAIM_TIMEOUT = Duration.ofMinutes(2);
 
     @Mock
@@ -48,6 +49,7 @@ class OutboxRelaySchedulerTest {
                 BATCH_SIZE,
                 MAX_ATTEMPTS,
                 RETRY_DELAY,
+                MAX_RETRY_DELAY,
                 CLAIM_TIMEOUT
         );
     }
@@ -59,7 +61,8 @@ class OutboxRelaySchedulerTest {
                 eq(BATCH_SIZE),
                 startsWith("api-service-"),
                 eq(MAX_ATTEMPTS),
-                eq(RETRY_DELAY)
+                eq(RETRY_DELAY),
+                eq(MAX_RETRY_DELAY)
         )).thenReturn(3);
 
         scheduler.runRelayCycle();
@@ -69,7 +72,8 @@ class OutboxRelaySchedulerTest {
                 eq(BATCH_SIZE),
                 startsWith("api-service-"),
                 eq(MAX_ATTEMPTS),
-                eq(RETRY_DELAY)
+                eq(RETRY_DELAY),
+                eq(MAX_RETRY_DELAY)
         );
         verify(outboxRelayMetrics, never()).recordRelayFailure();
     }
@@ -81,7 +85,8 @@ class OutboxRelaySchedulerTest {
                 eq(BATCH_SIZE),
                 anyString(),
                 eq(MAX_ATTEMPTS),
-                eq(RETRY_DELAY)
+                eq(RETRY_DELAY),
+                eq(MAX_RETRY_DELAY)
         )).thenThrow(new IllegalStateException("Database unavailable"));
 
         scheduler.runRelayCycle();

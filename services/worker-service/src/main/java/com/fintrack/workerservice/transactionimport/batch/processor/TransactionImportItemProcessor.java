@@ -10,6 +10,7 @@ import org.springframework.batch.infrastructure.item.ItemProcessor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.Objects;
@@ -65,8 +66,9 @@ public class TransactionImportItemProcessor implements ItemProcessor<Transaction
 
         try {
             LocalDate transactionDate = LocalDate.parse(normalizedValue);
+            LocalDate maxAllowedDate = LocalDate.now(ZoneOffset.UTC).plusDays(1);
 
-            if (transactionDate.isAfter(LocalDate.now())) {
+            if (transactionDate.isAfter(maxAllowedDate)) {
                 throw validationException(rowNumber, "transaction date cannot be in the future");
             }
 

@@ -20,15 +20,16 @@ resource "aws_db_instance" "postgresql" {
   publicly_accessible    = false
   multi_az               = false
 
-  backup_retention_period = 1
+  backup_retention_period = 7
   copy_tags_to_snapshot   = true
 
   auto_minor_version_upgrade = true
   apply_immediately          = true
 
-  deletion_protection      = false
-  skip_final_snapshot      = true
-  delete_automated_backups = true
+  deletion_protection       = true
+  skip_final_snapshot       = false
+  final_snapshot_identifier = "${local.resource_prefix}-postgresql-final-snapshot"
+  delete_automated_backups  = false
 
   tags = {
     Name = "${local.resource_prefix}-postgresql"

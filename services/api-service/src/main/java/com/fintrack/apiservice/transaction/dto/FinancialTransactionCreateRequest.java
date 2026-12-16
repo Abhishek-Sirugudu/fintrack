@@ -1,10 +1,10 @@
 package com.fintrack.apiservice.transaction.dto;
 
+import com.fintrack.apiservice.common.validation.NotFutureDateUtc;
 import com.fintrack.apiservice.transaction.entity.TransactionType;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -37,6 +37,6 @@ public class FinancialTransactionCreateRequest {
     private String description;
 
     @NotNull(message = "Transaction date is required")
-    @PastOrPresent(message = "Transaction date cannot be in the future")
+    @NotFutureDateUtc(message = "Transaction date cannot be in the future")
     private LocalDate transactionDate;
 }

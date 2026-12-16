@@ -8,9 +8,17 @@ import java.util.Optional;
 public interface FintrackUserRepository extends JpaRepository<FintrackUser, Long> {
     boolean existsByUsername(String username);
 
+    boolean existsByUsernameIgnoreCase(String username);
+
     boolean existsByEmail(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
 
     Optional<FintrackUser> findByEmail(String email);
 
+    Optional<FintrackUser> findByEmailIgnoreCase(String email);
+
     Optional<FintrackUser> findByUsername(String username);
+
+    Optional<FintrackUser> findByUsernameIgnoreCase(String username);
 }

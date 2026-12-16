@@ -164,7 +164,7 @@ Add it to `infrastructure/.env`:
 LOCALSTACK_AUTH_TOKEN=replace-with-your-localstack-auth-token
 ```
 
-The token activates the LocalStack services used by the local environment. Treat it as a secret and never commit `infrastructure/.env` to version control.
+The token activates the LocalStack services used by Docker Compose and LocalStack integration tests (when `LOCALSTACK_AUTH_TOKEN` is unset, LocalStack integration tests are skipped). Treat it as a secret and never commit `infrastructure/.env` to version control.
 
 Start PostgreSQL, Redis, LocalStack, the API service, and the worker service:
 

@@ -46,11 +46,18 @@ async function createApiError(response: Response) {
 }
 
 let refreshPromise: Promise<boolean> | null = null
+let unauthorizedHandler: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler
+}
 
 async function performTokenRefresh(): Promise<boolean> {
   const refreshToken = tokenStorage.getRefreshToken()
 
   if (!refreshToken) {
+    tokenStorage.clearTokens()
+    unauthorizedHandler?.()
     return false
   }
 
@@ -64,7 +71,10 @@ async function performTokenRefresh(): Promise<boolean> {
     })
 
     if (!response.ok) {
-      tokenStorage.clearTokens()
+      if (response.status === 401 || response.status === 403) {
+        tokenStorage.clearTokens()
+        unauthorizedHandler?.()
+      }
 
       return false
     }
@@ -74,8 +84,6 @@ async function performTokenRefresh(): Promise<boolean> {
 
     return true
   } catch {
-    tokenStorage.clearTokens()
-
     return false
   }
 }

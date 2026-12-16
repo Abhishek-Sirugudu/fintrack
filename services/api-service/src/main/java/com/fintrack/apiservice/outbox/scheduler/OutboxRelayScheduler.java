@@ -25,6 +25,7 @@ public class OutboxRelayScheduler {
     private final int batchSize;
     private final int maxAttempts;
     private final Duration retryDelay;
+    private final Duration maxRetryDelay;
     private final Duration claimTimeout;
     private final String lockOwner;
 
@@ -34,6 +35,7 @@ public class OutboxRelayScheduler {
                                 @Value("${fintrack.outbox.relay.batch-size}") int batchSize,
                                 @Value("${fintrack.outbox.relay.max-attempts}") int maxAttempts,
                                 @Value("${fintrack.outbox.relay.retry-delay}") Duration retryDelay,
+                                @Value("${fintrack.outbox.relay.max-retry-delay:1h}") Duration maxRetryDelay,
                                 @Value("${fintrack.outbox.relay.claim-timeout}") Duration claimTimeout) {
         this.outboxRelayService = outboxRelayService;
         this.lifecycleService = lifecycleService;
@@ -41,6 +43,7 @@ public class OutboxRelayScheduler {
         this.batchSize = batchSize;
         this.maxAttempts = maxAttempts;
         this.retryDelay = retryDelay;
+        this.maxRetryDelay = maxRetryDelay;
         this.claimTimeout = claimTimeout;
         this.lockOwner = "api-service-" + UUID.randomUUID();
     }
@@ -51,7 +54,13 @@ public class OutboxRelayScheduler {
             int recoveredCount = lifecycleService.recoverStaleClaims(claimTimeout, batchSize);
             outboxRelayMetrics.recordStaleRecovered(recoveredCount);
 
-            int claimedCount = outboxRelayService.relayAvailableEvents(batchSize, lockOwner, maxAttempts, retryDelay);
+            int claimedCount = outboxRelayService.relayAvailableEvents(
+                    batchSize,
+                    lockOwner,
+                    maxAttempts,
+                    retryDelay,
+                    maxRetryDelay
+            );
 
             if (recoveredCount > 0 || claimedCount > 0) {
                 LOGGER.info(

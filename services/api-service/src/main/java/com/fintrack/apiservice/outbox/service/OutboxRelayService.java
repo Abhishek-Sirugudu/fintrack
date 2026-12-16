@@ -11,6 +11,8 @@ import java.util.List;
 @Service
 public class OutboxRelayService {
 
+    private static final Duration DEFAULT_MAX_RETRY_DELAY = Duration.ofHours(1);
+
     private final OutboxEventClaimService claimService;
     private final OutboxEventLifecycleService lifecycleService;
     private final OutboxEventPublisher outboxEventPublisher;
@@ -27,16 +29,20 @@ public class OutboxRelayService {
     }
 
     public int relayAvailableEvents(int batchSize, String lockOwner, int maxAttempts, Duration retryDelay) {
+        return relayAvailableEvents(batchSize, lockOwner, maxAttempts, retryDelay, DEFAULT_MAX_RETRY_DELAY);
+    }
+
+    public int relayAvailableEvents(int batchSize, String lockOwner, int maxAttempts, Duration retryDelay, Duration maxRetryDelay) {
         List<OutboxEvent> claimedEvents = claimService.claimAvailableEvents(batchSize, lockOwner);
 
         for (OutboxEvent event : claimedEvents) {
-            publishClaimedEvent(event, lockOwner, maxAttempts, retryDelay);
+            publishClaimedEvent(event, lockOwner, maxAttempts, retryDelay, maxRetryDelay);
         }
 
         return claimedEvents.size();
     }
 
-    private void publishClaimedEvent(OutboxEvent event, String lockOwner, int maxAttempts, Duration retryDelay) {
+    private void publishClaimedEvent(OutboxEvent event, String lockOwner, int maxAttempts, Duration retryDelay, Duration maxRetryDelay) {
         try {
             outboxEventPublisher.publish(event);
         } catch (Exception exception) {
@@ -45,7 +51,8 @@ public class OutboxRelayService {
                     lockOwner,
                     getErrorMessage(exception),
                     maxAttempts,
-                    retryDelay
+                    retryDelay,
+                    maxRetryDelay
             );
 
             recordPublicationFailureMetric(outcome);

@@ -11,6 +11,7 @@ import com.fintrack.workerservice.transactionimport.storage.TransactionImportSto
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobInstance;
@@ -46,6 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Testcontainers
+@EnabledIfEnvironmentVariable(named = "LOCALSTACK_AUTH_TOKEN", matches = ".*\\S.*")
 @DataJpaTest(
         showSql = false,
         properties = {
@@ -374,13 +376,6 @@ class TransactionImportCompletionRecoveryIntegrationTest {
 
     private static String requireLocalStackAuthToken() {
         String authToken = System.getenv("LOCALSTACK_AUTH_TOKEN");
-
-        if (authToken == null || authToken.isBlank()) {
-            throw new IllegalStateException(
-                    "LOCALSTACK_AUTH_TOKEN must be configured for LocalStack integration tests"
-            );
-        }
-
-        return authToken;
+        return authToken != null ? authToken : "";
     }
 }

@@ -7,6 +7,7 @@ import type {
   UserProfile,
 } from '../types/auth'
 import * as authApi from '../services/authApi'
+import { ApiError, setUnauthorizedHandler } from '../services/apiClient'
 import { tokenStorage } from '../services/tokenStorage'
 import { AuthContext } from './AuthContext'
 
@@ -14,6 +15,16 @@ function AuthProvider({ children }: PropsWithChildren) {
   const [shouldRestoreSession] = useState(() => tokenStorage.hasTokens())
   const [user, setUser] = useState<UserProfile | null>(null)
   const [isLoading, setIsLoading] = useState(shouldRestoreSession)
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null)
+    })
+
+    return () => {
+      setUnauthorizedHandler(null)
+    }
+  }, [])
 
   useEffect(() => {
     if (!shouldRestoreSession) {
@@ -29,8 +40,16 @@ function AuthProvider({ children }: PropsWithChildren) {
         if (active) {
           setUser(currentUser)
         }
-      } catch {
-        tokenStorage.clearTokens()
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          (error.status === 401 || error.status === 403)
+        ) {
+          tokenStorage.clearTokens()
+          if (active) {
+            setUser(null)
+          }
+        }
       } finally {
         if (active) {
           setIsLoading(false)

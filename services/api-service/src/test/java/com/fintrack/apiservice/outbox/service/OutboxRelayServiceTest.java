@@ -33,6 +33,7 @@ class OutboxRelayServiceTest {
     private static final String LOCK_OWNER = "api-instance-1";
     private static final int MAX_ATTEMPTS = 3;
     private static final Duration RETRY_DELAY = Duration.ofSeconds(30);
+    private static final Duration MAX_RETRY_DELAY = Duration.ofHours(1);
 
     @Mock
     private OutboxEventClaimService claimService;
@@ -68,7 +69,7 @@ class OutboxRelayServiceTest {
         order.verify(lifecycleService).markPublished(52L, LOCK_OWNER);
         order.verify(outboxRelayMetrics).recordPublished();
 
-        verify(lifecycleService, never()).recordPublicationFailure(anyLong(), anyString(), anyString(), anyInt(), any(Duration.class));
+        verify(lifecycleService, never()).recordPublicationFailure(anyLong(), anyString(), anyString(), anyInt(), any(Duration.class), any(Duration.class));
         verify(outboxRelayMetrics, never()).recordRetryScheduled();
         verify(outboxRelayMetrics, never()).recordPermanentlyFailed();
     }
@@ -80,7 +81,7 @@ class OutboxRelayServiceTest {
 
         when(claimService.claimAvailableEvents(10, LOCK_OWNER)).thenReturn(List.of(failedEvent, successfulEvent));
         doThrow(new IllegalStateException("SQS unavailable")).when(outboxEventPublisher).publish(failedEvent);
-        when(lifecycleService.recordPublicationFailure(51L, LOCK_OWNER, "SQS unavailable", MAX_ATTEMPTS, RETRY_DELAY))
+        when(lifecycleService.recordPublicationFailure(51L, LOCK_OWNER, "SQS unavailable", MAX_ATTEMPTS, RETRY_DELAY, MAX_RETRY_DELAY))
                 .thenReturn(OutboxPublicationFailureOutcome.RETRY_SCHEDULED);
 
         int claimedCount = outboxRelayService.relayAvailableEvents(10, LOCK_OWNER, MAX_ATTEMPTS, RETRY_DELAY);
@@ -94,7 +95,8 @@ class OutboxRelayServiceTest {
                 LOCK_OWNER,
                 "SQS unavailable",
                 MAX_ATTEMPTS,
-                RETRY_DELAY
+                RETRY_DELAY,
+                MAX_RETRY_DELAY
         );
         order.verify(outboxRelayMetrics).recordRetryScheduled();
         order.verify(outboxEventPublisher).publish(successfulEvent);
@@ -111,7 +113,7 @@ class OutboxRelayServiceTest {
 
         when(claimService.claimAvailableEvents(10, LOCK_OWNER)).thenReturn(List.of(failedEvent));
         doThrow(new IllegalStateException("SQS unavailable")).when(outboxEventPublisher).publish(failedEvent);
-        when(lifecycleService.recordPublicationFailure(51L, LOCK_OWNER, "SQS unavailable", MAX_ATTEMPTS, RETRY_DELAY))
+        when(lifecycleService.recordPublicationFailure(51L, LOCK_OWNER, "SQS unavailable", MAX_ATTEMPTS, RETRY_DELAY, MAX_RETRY_DELAY))
                 .thenReturn(OutboxPublicationFailureOutcome.PERMANENTLY_FAILED);
 
         int claimedCount = outboxRelayService.relayAvailableEvents(10, LOCK_OWNER, MAX_ATTEMPTS, RETRY_DELAY);

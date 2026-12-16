@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -94,8 +95,22 @@ class TransactionImportItemProcessorTest {
     }
 
     @Test
+    void processAcceptsDateOneDayAheadOfUtc() {
+        LocalDate tomorrowUtc = LocalDate.now(ZoneOffset.UTC).plusDays(1);
+        TransactionImportCsvRow row = row(tomorrowUtc.toString(),
+                "EXPENSE",
+                "42.75",
+                "Publix",
+                "Groceries");
+
+        ValidatedTransactionImportRow result = processor.process(row);
+
+        assertThat(result.getTransactionDate()).isEqualTo(tomorrowUtc);
+    }
+
+    @Test
     void processRejectsFutureDate() {
-        TransactionImportCsvRow row = row(LocalDate.now().plusDays(1).toString(),
+        TransactionImportCsvRow row = row(LocalDate.now(ZoneOffset.UTC).plusDays(2).toString(),
                 "EXPENSE",
                 "42.75",
                 "Publix",

@@ -67,8 +67,8 @@ class AuthServiceTest {
         when(request.getEmail()).thenReturn("ivan@example.com");
         when(request.getPassword()).thenReturn("plain-password");
 
-        when(userRepository.existsByUsername("ivan")).thenReturn(false);
-        when(userRepository.existsByEmail("ivan@example.com")).thenReturn(false);
+        when(userRepository.existsByUsernameIgnoreCase("ivan")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("ivan@example.com")).thenReturn(false);
         when(mapper.toEntity(request)).thenReturn(user);
         when(passwordEncoder.encode("plain-password")).thenReturn("encoded-password");
 
@@ -94,11 +94,11 @@ class AuthServiceTest {
         request.setEmail("ivan@example.com");
         request.setPassword("password");
 
-        when(userRepository.existsByUsername("ivan")).thenReturn(true);
+        when(userRepository.existsByUsernameIgnoreCase("ivan")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(request)).isInstanceOf(UsernameAlreadyExistsException.class);
 
-        verify(userRepository, never()).existsByEmail(any());
+        verify(userRepository, never()).existsByEmailIgnoreCase(any());
 
         verifyNoInteractions(mapper, passwordEncoder);
 
@@ -112,9 +112,9 @@ class AuthServiceTest {
         request.setEmail("ivan@example.com");
         request.setPassword("password");
 
-        when(userRepository.existsByUsername("ivan")).thenReturn(false);
+        when(userRepository.existsByUsernameIgnoreCase("ivan")).thenReturn(false);
 
-        when(userRepository.existsByEmail("ivan@example.com")).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase("ivan@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(request)).isInstanceOf(EmailAlreadyExistsException.class);
 

@@ -52,3 +52,33 @@ export interface MonthlyBudgetUsage {
   currency: string
   budgets: BudgetUsage[]
 }
+
+export interface RecurringBudgetTemplate {
+  id: number
+  categoryId: number
+  categoryName: string
+  amount: number
+  warningThresholdPercentage: number
+  startMonth: string
+  endMonth: string | null
+  active: boolean
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface RecurringBudgetTemplateCreateRequest {
+  categoryId: number
+  amount: number
+  warningThresholdPercentage: number
+  startMonth: string
+  endMonth?: string | null
+}
+
+export interface RecurringBudgetTemplateUpdateRequest {
+  amount: number
+  warningThresholdPercentage: number
+  endMonth?: string | null
+  active: boolean
+  version: number
+}

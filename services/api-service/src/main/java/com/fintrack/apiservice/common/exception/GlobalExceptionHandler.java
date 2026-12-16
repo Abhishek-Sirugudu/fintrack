@@ -6,6 +6,7 @@ import com.fintrack.apiservice.auth.refresh.exception.InvalidRefreshTokenExcepti
 import com.fintrack.apiservice.budget.exception.BudgetAlreadyExistsException;
 import com.fintrack.apiservice.budget.exception.BudgetNotFoundException;
 import com.fintrack.apiservice.budget.exception.BudgetVersionConflictException;
+import com.fintrack.apiservice.budget.exception.RecurringBudgetTemplateNotFoundException;
 import com.fintrack.apiservice.category.exception.CategorizationRuleNotFoundException;
 import com.fintrack.apiservice.category.exception.CategoryConflictException;
 import com.fintrack.apiservice.category.exception.CategoryNotFoundException;
@@ -297,6 +298,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBudgetNotFound(BudgetNotFoundException exception) {
         ErrorResponse response = new ErrorResponse(HttpStatus.NOT_FOUND.value(), exception.getMessage(), Map.of());
 
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+    @ExceptionHandler(RecurringBudgetTemplateNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleRecurringBudgetTemplateNotFound(
+            RecurringBudgetTemplateNotFoundException exception
+    ) {
+        ErrorResponse response = new ErrorResponse(HttpStatus.NOT_FOUND.value(), exception.getMessage(), Map.of());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
     }
 

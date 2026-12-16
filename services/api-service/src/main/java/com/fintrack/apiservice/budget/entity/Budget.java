@@ -49,6 +49,9 @@ public class Budget {
     @Column(name = "warning_threshold_percentage", nullable = false)
     private Integer warningThresholdPercentage;
 
+    @Column(name = "template_id")
+    private Long templateId;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version;

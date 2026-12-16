@@ -38,6 +38,12 @@ public class BudgetService {
     private final CategoryRepository categoryRepository;
     private final BudgetMapper budgetMapper;
     private final OutboxEventWriter outboxEventWriter;
+    private RecurringBudgetTemplateService recurringBudgetTemplateService;
+
+    @Autowired(required = false)
+    public void setRecurringBudgetTemplateService(RecurringBudgetTemplateService recurringBudgetTemplateService) {
+        this.recurringBudgetTemplateService = recurringBudgetTemplateService;
+    }
 
     public BudgetService(BudgetRepository budgetRepository, FintrackUserRepository userRepository, CategoryRepository categoryRepository, BudgetMapper budgetMapper) {
         this(budgetRepository, userRepository, categoryRepository, budgetMapper, null);
@@ -118,8 +124,12 @@ public class BudgetService {
         return budgetMapper.toResponse(budget);
     }
 
+    @Transactional
     public BudgetPageResponse getBudgets(Long userId, BudgetFilterRequest filter) {
         LocalDate budgetMonth = filter.getBudgetMonth() == null ? null : filter.getBudgetMonth().atDay(1);
+        if (budgetMonth != null && recurringBudgetTemplateService != null) {
+            recurringBudgetTemplateService.materializeMonthForUser(userId, budgetMonth);
+        }
 
         Sort sort = Sort.by(Sort.Direction.DESC, "budgetMonth").and(Sort.by(Sort.Direction.DESC, "id"));
 

@@ -4,6 +4,9 @@ import type {
   BudgetPageResponse,
   BudgetUpdateRequest,
   MonthlyBudgetUsage,
+  RecurringBudgetTemplate,
+  RecurringBudgetTemplateCreateRequest,
+  RecurringBudgetTemplateUpdateRequest,
 } from '../types/budget'
 import { apiRequest } from './apiClient'
 
@@ -50,6 +53,34 @@ export const budgetApi = {
 
     return apiRequest<MonthlyBudgetUsage>(
       `/api/v1/summaries/budget-usage?${parameters.toString()}`,
+    )
+  },
+
+  getTemplates() {
+    return apiRequest<RecurringBudgetTemplate[]>('/api/v1/budget-templates')
+  },
+
+  createTemplate(request: RecurringBudgetTemplateCreateRequest) {
+    return apiRequest<RecurringBudgetTemplate>('/api/v1/budget-templates', {
+      method: 'POST',
+      body: JSON.stringify(request),
+    })
+  },
+
+  updateTemplate(templateId: number, request: RecurringBudgetTemplateUpdateRequest) {
+    return apiRequest<RecurringBudgetTemplate>(
+      `/api/v1/budget-templates/${templateId}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(request),
+      },
+    )
+  },
+
+  deleteTemplate(templateId: number, version: number) {
+    return apiRequest<void>(
+      `/api/v1/budget-templates/${templateId}?version=${version}`,
+      { method: 'DELETE' },
     )
   },
 }

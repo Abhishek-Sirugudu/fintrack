@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import RecurringTemplatesSection from '../components/budgets/RecurringTemplatesSection'
 import { useAuth } from '../auth/useAuth'
 import { ApiError } from '../services/apiClient'
 import { budgetApi } from '../services/budgetApi'
@@ -860,6 +861,13 @@ function BudgetsPage() {
           </section>
         </div>
       )}
+
+      <RecurringTemplatesSection
+        categories={categories}
+        selectedMonth={selectedMonth}
+        currency={budgetUsage.currency || defaultCurrency}
+        onTemplateApplied={refreshBudgets}
+      />
     </div>
   )
 }

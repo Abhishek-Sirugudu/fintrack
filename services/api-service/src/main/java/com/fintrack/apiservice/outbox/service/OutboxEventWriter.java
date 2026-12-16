@@ -109,4 +109,37 @@ public class OutboxEventWriter {
 
         outboxEventRepository.save(outboxEvent);
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void writeBudgetEvaluationRequested(Long budgetId, Long userId, Long categoryId, LocalDate budgetMonth) {
+        UUID eventId = UUID.randomUUID();
+        Instant occurredAt = Instant.now();
+        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+
+        TransactionProcessingRequestEvent event = TransactionProcessingRequestEvent.createWithBudgetContext(
+                eventId,
+                null,
+                userId,
+                TransactionProcessingReason.BUDGET_CHANGED,
+                correlationId,
+                occurredAt,
+                categoryId,
+                budgetMonth,
+                null,
+                null
+        );
+
+        Map<String, Object> payload = jsonMapper.convertValue(event, new TypeReference<Map<String, Object>>() {});
+
+        OutboxEvent outboxEvent = OutboxEvent.create(
+                eventId,
+                "BUDGET",
+                budgetId,
+                TRANSACTION_PROCESSING_REQUESTED_EVENT_TYPE,
+                event.getEventVersion(),
+                payload
+        );
+
+        outboxEventRepository.save(outboxEvent);
+    }
 }

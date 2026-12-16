@@ -10,8 +10,17 @@ import java.math.BigDecimal;
 public class BudgetEvaluationResult {
 
     private final Long budgetId;
+    private final Long budgetVersion;
     private final BigDecimal budgetAmount;
     private final BigDecimal spentAmount;
     private final BigDecimal usagePercentage;
     private final BudgetStatus status;
+
+    public BudgetEvaluationResult(Long budgetId,
+                                  BigDecimal budgetAmount,
+                                  BigDecimal spentAmount,
+                                  BigDecimal usagePercentage,
+                                  BudgetStatus status) {
+        this(budgetId, 0L, budgetAmount, spentAmount, usagePercentage, status);
+    }
 }

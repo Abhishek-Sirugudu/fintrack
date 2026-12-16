@@ -52,9 +52,11 @@ public final class TransactionProcessingRequestEvent {
 
         this.eventId = Objects.requireNonNull(eventId, "Event ID is required");
         this.eventVersion = eventVersion;
-        this.transactionId = Objects.requireNonNull(transactionId, "Transaction ID is required");
-        this.userId = Objects.requireNonNull(userId, "User ID is required");
         this.reason = Objects.requireNonNull(reason, "Processing reason is required");
+        this.transactionId = reason == TransactionProcessingReason.BUDGET_CHANGED
+                ? transactionId
+                : Objects.requireNonNull(transactionId, "Transaction ID is required");
+        this.userId = Objects.requireNonNull(userId, "User ID is required");
         this.correlationId = correlationId == null || correlationId.isBlank() ? eventId.toString() : correlationId;
         this.occurredAt = Objects.requireNonNull(occurredAt, "Occurred at is required");
         this.categoryId = categoryId;

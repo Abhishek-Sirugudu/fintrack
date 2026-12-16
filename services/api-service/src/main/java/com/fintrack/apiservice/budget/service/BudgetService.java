@@ -10,9 +10,11 @@ import com.fintrack.apiservice.budget.repository.BudgetRepository;
 import com.fintrack.apiservice.category.entity.Category;
 import com.fintrack.apiservice.category.exception.CategoryNotFoundException;
 import com.fintrack.apiservice.category.repository.CategoryRepository;
+import com.fintrack.apiservice.outbox.service.OutboxEventWriter;
 import com.fintrack.apiservice.user.entity.FintrackUser;
 import com.fintrack.apiservice.user.exception.FintrackUserNotFoundException;
 import com.fintrack.apiservice.user.repository.FintrackUserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -35,12 +37,23 @@ public class BudgetService {
     private final FintrackUserRepository userRepository;
     private final CategoryRepository categoryRepository;
     private final BudgetMapper budgetMapper;
+    private final OutboxEventWriter outboxEventWriter;
 
     public BudgetService(BudgetRepository budgetRepository, FintrackUserRepository userRepository, CategoryRepository categoryRepository, BudgetMapper budgetMapper) {
+        this(budgetRepository, userRepository, categoryRepository, budgetMapper, null);
+    }
+
+    @Autowired
+    public BudgetService(BudgetRepository budgetRepository,
+                         FintrackUserRepository userRepository,
+                         CategoryRepository categoryRepository,
+                         BudgetMapper budgetMapper,
+                         OutboxEventWriter outboxEventWriter) {
         this.budgetRepository = budgetRepository;
         this.userRepository = userRepository;
         this.categoryRepository = categoryRepository;
         this.budgetMapper = budgetMapper;
+        this.outboxEventWriter = outboxEventWriter;
     }
 
     @Transactional
@@ -65,6 +78,14 @@ public class BudgetService {
 
         try {
             Budget savedBudget = budgetRepository.saveAndFlush(budget);
+            if (outboxEventWriter != null) {
+                outboxEventWriter.writeBudgetEvaluationRequested(
+                        savedBudget.getId(),
+                        userId,
+                        category.getId(),
+                        budgetMonth
+                );
+            }
             return budgetMapper.toResponse(savedBudget);
         } catch (DataIntegrityViolationException exception) {
             if (isDuplicateBudgetViolation(exception)) {
@@ -131,6 +152,15 @@ public class BudgetService {
         budget.update(request.getAmount(), request.getWarningThresholdPercentage());
 
         budgetRepository.flush();
+
+        if (outboxEventWriter != null) {
+            outboxEventWriter.writeBudgetEvaluationRequested(
+                    budget.getId(),
+                    userId,
+                    budget.getCategory().getId(),
+                    budget.getBudgetMonth()
+            );
+        }
 
         return budgetMapper.toResponse(budget);
     }

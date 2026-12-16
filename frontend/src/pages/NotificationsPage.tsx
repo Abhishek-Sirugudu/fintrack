@@ -85,6 +85,7 @@ function NotificationsPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [markingIds, setMarkingIds] = useState<Set<number>>(new Set())
+  const [markingAll, setMarkingAll] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -214,6 +215,26 @@ function NotificationsPage() {
     }
   }
 
+  async function markAllAsRead() {
+    setActionError(null)
+    setMarkingAll(true)
+
+    try {
+      await notificationApi.markAllRead()
+      await refreshUnreadNotificationCount()
+      setReloadKey((currentKey) => currentKey + 1)
+    } catch (error) {
+      setActionError(
+        getErrorMessage(
+          error,
+          'Notifications could not be marked as read.',
+        ),
+      )
+    } finally {
+      setMarkingAll(false)
+    }
+  }
+
   return (
     <div className="notifications-page">
       <header className="page-heading">
@@ -227,6 +248,15 @@ function NotificationsPage() {
         </div>
 
         <div className="page-actions">
+          <button
+            className="button button--secondary"
+            type="button"
+            onClick={() => void markAllAsRead()}
+            disabled={loading || markingAll || unreadNotificationCount === 0}
+          >
+            <Check size={17} />
+            {markingAll ? 'Marking…' : 'Mark all read'}
+          </button>
           <button
             className="button button--secondary"
             type="button"

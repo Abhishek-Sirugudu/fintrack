@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "notification", uniqueConstraints = @UniqueConstraint(name = "uq_notification_threshold", columnNames = {"user_id", "category_id", "budget_month", "notification_type"}))
+@Table(name = "notification", uniqueConstraints = @UniqueConstraint(name = "uq_notification_threshold", columnNames = {"user_id", "category_id", "budget_month", "notification_type", "budget_version"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Notification {
@@ -29,8 +29,11 @@ public class Notification {
     @Column(name = "category_id", nullable = false, updatable = false)
     private Long categoryId;
 
-    @Column(name = "transaction_id", nullable = false, updatable = false)
+    @Column(name = "transaction_id", updatable = false)
     private Long transactionId;
+
+    @Column(name = "budget_version", nullable = false, updatable = false)
+    private Long budgetVersion;
 
     @Column(name = "budget_month", nullable = false, updatable = false)
     private LocalDate budgetMonth;

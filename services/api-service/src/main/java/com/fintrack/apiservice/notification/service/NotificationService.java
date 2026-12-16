@@ -56,4 +56,9 @@ public class NotificationService {
 
         return notificationMapper.toResponse(notification);
     }
+
+    @Transactional
+    public int markAllRead(Long userId) {
+        return notificationRepository.markAllReadByUserId(userId, Instant.now());
+    }
 }

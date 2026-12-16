@@ -80,6 +80,7 @@ class NotificationServiceTest {
         when(notificationRepository.insertIfAbsent(
                 25L,
                 10L,
+                0L,
                 4L,
                 88L,
                 LocalDate.of(2026, 8, 1),
@@ -105,6 +106,7 @@ class NotificationServiceTest {
         verify(notificationRepository).insertIfAbsent(
                 25L,
                 10L,
+                0L,
                 4L,
                 88L,
                 LocalDate.of(2026, 8, 1),
@@ -132,6 +134,7 @@ class NotificationServiceTest {
         when(notificationRepository.insertIfAbsent(
                 25L,
                 10L,
+                0L,
                 4L,
                 88L,
                 LocalDate.of(2026, 8, 1),
@@ -155,6 +158,7 @@ class NotificationServiceTest {
         verify(notificationRepository).insertIfAbsent(
                 25L,
                 10L,
+                0L,
                 4L,
                 88L,
                 LocalDate.of(2026, 8, 1),
@@ -182,6 +186,7 @@ class NotificationServiceTest {
         when(notificationRepository.insertIfAbsent(
                 25L,
                 10L,
+                0L,
                 4L,
                 88L,
                 LocalDate.of(2026, 8, 1),
@@ -205,6 +210,7 @@ class NotificationServiceTest {
         verify(notificationRepository).insertIfAbsent(
                 25L,
                 10L,
+                0L,
                 4L,
                 88L,
                 LocalDate.of(2026, 8, 1),

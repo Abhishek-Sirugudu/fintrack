@@ -16,6 +16,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             INSERT INTO notification (
                 user_id,
                 budget_id,
+                budget_version,
                 category_id,
                 transaction_id,
                 budget_month,
@@ -28,6 +29,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             VALUES (
                 :userId,
                 :budgetId,
+                :budgetVersion,
                 :categoryId,
                 :transactionId,
                 :budgetMonth,
@@ -43,6 +45,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     int insertIfAbsent(
             @Param("userId") Long userId,
             @Param("budgetId") Long budgetId,
+            @Param("budgetVersion") Long budgetVersion,
             @Param("categoryId") Long categoryId,
             @Param("transactionId") Long transactionId,
             @Param("budgetMonth") LocalDate budgetMonth,

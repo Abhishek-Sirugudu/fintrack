@@ -49,7 +49,14 @@ public class BudgetEvaluationService {
         BudgetStatus status = determineStatus(spentAmount, budget.getAmount(), budget.getWarningThresholdPercentage());
 
         return Optional.of(
-                new BudgetEvaluationResult(budget.getId(), budget.getAmount(), spentAmount, usagePercentage, status)
+                new BudgetEvaluationResult(
+                        budget.getId(),
+                        budget.getVersion() != null ? budget.getVersion() : 0L,
+                        budget.getAmount(),
+                        spentAmount,
+                        usagePercentage,
+                        status
+                )
         );
     }
 

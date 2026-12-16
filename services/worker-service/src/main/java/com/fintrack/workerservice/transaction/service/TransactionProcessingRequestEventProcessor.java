@@ -63,14 +63,16 @@ public class TransactionProcessingRequestEventProcessor {
             return false;
         }
 
-        if (event.getReason() == TransactionProcessingReason.DELETED) {
+        if (event.getReason() == TransactionProcessingReason.DELETED
+                || event.getReason() == TransactionProcessingReason.BUDGET_CHANGED) {
             if (event.getCategoryId() != null && event.getTransactionDate() != null) {
                 evaluateBudgetForCategoryAndDate(event, event.getCategoryId(), event.getTransactionDate());
             }
 
             LOGGER.info(
-                    "Processed transaction-deletion budget re-evaluation: eventId={}, transactionId={}, categoryId={}",
+                    "Processed budget re-evaluation: eventId={}, reason={}, transactionId={}, categoryId={}",
                     event.getEventId(),
+                    event.getReason(),
                     event.getTransactionId(),
                     event.getCategoryId()
             );

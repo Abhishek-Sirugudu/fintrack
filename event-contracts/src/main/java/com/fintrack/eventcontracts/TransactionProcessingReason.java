@@ -4,5 +4,6 @@ public enum TransactionProcessingReason {
     CREATED,
     CATEGORY_OVERRIDDEN,
     UPDATED,
-    DELETED
+    DELETED,
+    BUDGET_CHANGED
 }

@@ -68,4 +68,16 @@ public class NotificationController {
 
         return ResponseEntity.ok(response);
     }
+
+    @PatchMapping("/read-all")
+    @Operation(
+            summary = "Mark all notifications as read",
+            description = "Marks all unread notifications belonging to the authenticated user as read"
+    )
+    public ResponseEntity<java.util.Map<String, Integer>> markAllRead(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+        int markedCount = notificationService.markAllRead(principal.getUserId());
+        return ResponseEntity.ok(java.util.Map.of("markedCount", markedCount));
+    }
 }

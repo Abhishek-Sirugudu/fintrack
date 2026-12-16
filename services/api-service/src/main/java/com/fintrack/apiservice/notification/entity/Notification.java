@@ -32,8 +32,11 @@ public class Notification {
     @JoinColumn(name = "category_id", nullable = false, updatable = false)
     private Category category;
 
-    @Column(name = "transaction_id", nullable = false, updatable = false)
+    @Column(name = "transaction_id", updatable = false)
     private Long transactionId;
+
+    @Column(name = "budget_version", nullable = false, updatable = false)
+    private Long budgetVersion;
 
     @Column(name = "budget_month", nullable = false, updatable = false)
     private LocalDate budgetMonth;

@@ -68,6 +68,7 @@ public class NotificationService {
         int insertedRows = notificationRepository.insertIfAbsent(
                 userId,
                 evaluation.getBudgetId(),
+                evaluation.getBudgetVersion() != null ? evaluation.getBudgetVersion() : 0L,
                 categoryId,
                 transactionId,
                 budgetMonth,

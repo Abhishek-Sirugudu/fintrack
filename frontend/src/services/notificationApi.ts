@@ -32,4 +32,13 @@ export const notificationApi = {
       },
     )
   },
+
+  markAllRead() {
+    return apiRequest<{ markedCount: number }>(
+      '/api/v1/notifications/read-all',
+      {
+        method: 'PATCH',
+      },
+    )
+  },
 }

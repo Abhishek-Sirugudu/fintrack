@@ -380,6 +380,7 @@ class FinancialTransactionServiceTest {
 
         when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.of(transaction));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(category));
+        when(category.getUserId()).thenReturn(null);
         when(transactionMapper.toResponse(transaction)).thenReturn(expectedResponse);
 
         FinancialTransactionResponse result = transactionService.overrideCategory(7L, 41L, request);
@@ -421,6 +422,7 @@ class FinancialTransactionServiceTest {
 
         when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.of(transaction));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(category));
+        when(category.getUserId()).thenReturn(null);
         when(transactionMapper.toResponse(transaction)).thenReturn(expectedResponse);
 
         FinancialTransactionResponse result = transactionService.overrideCategory(7L, 41L, request);

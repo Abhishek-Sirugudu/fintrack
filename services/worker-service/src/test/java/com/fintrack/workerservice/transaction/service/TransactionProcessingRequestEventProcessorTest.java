@@ -75,7 +75,7 @@ class TransactionProcessingRequestEventProcessorTest {
 
         when(financialTransaction.isManualCategoryOverride()).thenReturn(false);
         when(financialTransaction.getMerchant()).thenReturn("STARBUCKS");
-        when(categorizationService.categorizeMerchant("STARBUCKS")).thenReturn(4L);
+        when(categorizationService.categorizeMerchant("STARBUCKS", 25L)).thenReturn(4L);
         when(financialTransaction.getCategoryId()).thenReturn(4L);
         when(financialTransaction.getTransactionType()).thenReturn(TransactionType.EXPENSE);
         when(financialTransaction.getTransactionDate()).thenReturn(LocalDate.of(2026, 8, 8));
@@ -93,7 +93,7 @@ class TransactionProcessingRequestEventProcessorTest {
 
         assertThat(firstProcessing).isTrue();
 
-        verify(categorizationService).categorizeMerchant("STARBUCKS");
+        verify(categorizationService).categorizeMerchant("STARBUCKS", 25L);
         verify(financialTransaction).assignAutomaticCategory(4L);
         verify(financialTransaction).markProcessed();
         verify(budgetEvaluationService).evaluate(25L, 4L, LocalDate.of(2026, 8, 8));
@@ -158,7 +158,7 @@ class TransactionProcessingRequestEventProcessorTest {
 
         when(financialTransaction.isManualCategoryOverride()).thenReturn(false);
         when(financialTransaction.getMerchant()).thenReturn("PAYROLL");
-        when(categorizationService.categorizeMerchant("PAYROLL")).thenReturn(8L);
+        when(categorizationService.categorizeMerchant("PAYROLL", 25L)).thenReturn(8L);
         when(financialTransaction.getTransactionType()).thenReturn(TransactionType.INCOME);
 
         boolean firstProcessing = transactionProcessingRequestEventProcessor.process(event);

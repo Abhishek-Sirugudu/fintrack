@@ -72,6 +72,7 @@ class BudgetServiceTest {
         BudgetCreateRequest request = createRequest();
 
         when(category.getId()).thenReturn(2L);
+        when(category.getUserId()).thenReturn(null);
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(category));
         when(budgetRepository.existsByUserIdAndCategoryIdAndBudgetMonth(7L, 2L, LocalDate.of(2026, 8, 1))).thenReturn(false);
@@ -130,6 +131,7 @@ class BudgetServiceTest {
         BudgetCreateRequest request = createRequest();
 
         when(category.getId()).thenReturn(2L);
+        when(category.getUserId()).thenReturn(null);
         when(category.getName()).thenReturn("Groceries");
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(category));
@@ -150,6 +152,7 @@ class BudgetServiceTest {
         BudgetCreateRequest request = createRequest();
 
         when(category.getId()).thenReturn(2L);
+        when(category.getUserId()).thenReturn(null);
         when(category.getName()).thenReturn("Groceries");
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(category));

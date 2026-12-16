@@ -28,6 +28,7 @@ import type {
   MonthlyCategorySpending,
 } from '../types/summary'
 import type { FinancialTransaction } from '../types/transaction'
+import { summarizeAccountBalances } from '../utils/accountBalances'
 
 interface DashboardData {
   accounts: FinancialAccount[]
@@ -46,7 +47,6 @@ interface SummaryCard {
   tone: string
 }
 
-const ACCOUNT_PAGE_SIZE = 100
 const RECENT_TRANSACTION_COUNT = 5
 
 function getCurrentMonth() {
@@ -111,26 +111,6 @@ function getProgressWidth(value: number) {
   return Math.min(Math.max(Number(value), 0), 100)
 }
 
-async function getAllAccounts() {
-  const firstPage = await accountApi.getAccounts(0, ACCOUNT_PAGE_SIZE)
-
-  if (firstPage.totalPages <= 1) {
-    return firstPage.content
-  }
-
-  const remainingPages = await Promise.all(
-    Array.from(
-      { length: firstPage.totalPages - 1 },
-      (_, index) => accountApi.getAccounts(index + 1, ACCOUNT_PAGE_SIZE),
-    ),
-  )
-
-  return [
-    ...firstPage.content,
-    ...remainingPages.flatMap((page) => page.content),
-  ]
-}
-
 function DashboardPage() {
   const { user } = useAuth()
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth)
@@ -144,7 +124,7 @@ function DashboardPage() {
     let active = true
 
     Promise.all([
-      getAllAccounts(),
+      accountApi.getAllAccounts(false),
       transactionApi.getTransactions({
         page: 0,
         size: RECENT_TRANSACTION_COUNT,
@@ -274,10 +254,7 @@ function DashboardPage() {
     (account) => account.status === 'ACTIVE',
   )
 
-  const totalBalance = activeAccounts.reduce(
-    (total, account) => total + Number(account.currentBalance),
-    0,
-  )
+  const balanceSummary = summarizeAccountBalances(accounts)
 
   const budgetsNeedingAttention = budgetUsage.budgets.filter(
     (budget) => budget.status !== 'ON_TRACK',
@@ -300,11 +277,25 @@ function DashboardPage() {
 
   const summaryCards: SummaryCard[] = [
     {
-      label: 'Total balance',
-      value: formatCurrency(totalBalance, currency),
-      helperText: `Across ${activeAccounts.length} active account${activeAccounts.length === 1 ? '' : 's'}`,
+      label: 'Net worth',
+      value: formatCurrency(balanceSummary.netWorth, currency),
+      helperText: `Across ${balanceSummary.activeCount} active account${balanceSummary.activeCount === 1 ? '' : 's'}`,
       icon: CircleDollarSign,
       tone: 'blue',
+    },
+    {
+      label: 'Assets',
+      value: formatCurrency(balanceSummary.assets, currency),
+      helperText: 'Checking, savings, cash, and investments',
+      icon: Landmark,
+      tone: 'green',
+    },
+    {
+      label: 'Liabilities',
+      value: formatCurrency(balanceSummary.liabilities, currency),
+      helperText: 'Credit card debt',
+      icon: WalletCards,
+      tone: 'red',
     },
     {
       label: 'Monthly income',
@@ -373,6 +364,17 @@ function DashboardPage() {
           <button onClick={retryLoading} type="button">
             Retry
           </button>
+        </div>
+      )}
+
+      {balanceSummary.flaggedAccounts.length > 0 && (
+        <div className="dashboard-inline-error" role="status">
+          <AlertCircle size={18} />
+          <span>
+            {balanceSummary.flaggedAccounts
+              .map((flag) => `${flag.accountName}: ${flag.message}`)
+              .join(' ')}
+          </span>
         </div>
       )}
 

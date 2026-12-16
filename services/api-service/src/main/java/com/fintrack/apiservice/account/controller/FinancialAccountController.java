@@ -62,9 +62,15 @@ public class FinancialAccountController {
             @RequestParam(defaultValue = "20")
             @Min(value = 1, message = "Page size must be at least 1")
             @Max(value = 100, message = "Page size cannot exceed 100")
-            int size
+            int size,
+
+            @RequestParam(required = false)
+            String q
     ) {
-        PageResponse<FinancialAccountResponse> response = accountService.getAccounts(principal.getUserId(), page, size);
+        PageResponse<FinancialAccountResponse> response =
+                (q != null && !q.isBlank())
+                        ? accountService.getAccounts(principal.getUserId(), page, size, q)
+                        : accountService.getAccounts(principal.getUserId(), page, size);
 
         return ResponseEntity.ok(response);
     }

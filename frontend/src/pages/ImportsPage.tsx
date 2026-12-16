@@ -18,6 +18,9 @@ import {
   useState,
   type FormEvent,
 } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import AccountPicker from '../components/common/AccountPicker'
+import ConfirmDialog from '../components/common/ConfirmDialog'
 import { accountApi } from '../services/accountApi'
 import { ApiError } from '../services/apiClient'
 import { transactionImportApi } from '../services/transactionImportApi'
@@ -107,6 +110,7 @@ function count(value: number | null) {
 }
 
 function ImportsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
   const [accountsLoading, setAccountsLoading] = useState(true)
   const [accountsError, setAccountsError] = useState<string | null>(null)
@@ -129,6 +133,7 @@ function ImportsPage() {
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null)
+  const [confirmUndoImportId, setConfirmUndoImportId] = useState<number | null>(null)
 
   const [historyPage, setHistoryPage] = useState(0)
   const [historyReloadKey, setHistoryReloadKey] = useState(0)
@@ -173,15 +178,11 @@ function ImportsPage() {
     let active = true
 
     accountApi
-      .getAccounts(0, 100)
-      .then((response) => {
+      .getAllAccounts(true)
+      .then((activeAccounts) => {
         if (!active) {
           return
         }
-
-        const activeAccounts = response.content.filter(
-          (account) => account.status === 'ACTIVE',
-        )
 
         setAccounts(activeAccounts)
         setAccountId((currentAccountId) => {
@@ -213,6 +214,37 @@ function ImportsPage() {
 
   const trackedImportId = trackedImport?.id
   const trackedImportStatus = trackedImport?.status
+
+  useEffect(() => {
+    const rawImportId = searchParams.get('importId')
+    if (!rawImportId) {
+      return
+    }
+    const parsedId = Number(rawImportId)
+    if (!Number.isInteger(parsedId) || parsedId <= 0 || parsedId === trackedImportId) {
+      return
+    }
+    let active = true
+    setLookupId(rawImportId)
+    transactionImportApi
+      .getImport(parsedId)
+      .then((response) => {
+        if (active) {
+          setTrackedImport(response)
+          setLookupError(null)
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setLookupError(
+            getErrorMessage(error, 'The requested import could not be loaded.'),
+          )
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [searchParams, trackedImportId])
 
   useEffect(() => {
     if (
@@ -313,6 +345,7 @@ function ImportsPage() {
 
       setTrackedImport(response)
       setLookupId(String(response.id))
+      setSearchParams({ importId: String(response.id) }, { replace: true })
       setSelectedFile(null)
       setPollingError(null)
       setHistoryPage(0)
@@ -351,6 +384,7 @@ function ImportsPage() {
         await transactionImportApi.getImport(parsedImportId)
 
       setTrackedImport(response)
+      setSearchParams({ importId: String(response.id) }, { replace: true })
       setPollingError(null)
     } catch (error) {
       setLookupError(
@@ -381,10 +415,16 @@ function ImportsPage() {
     }
   }
 
-  async function handleUndoImport(importId: number) {
-    if (!window.confirm('Undo this import? Committed transactions will be deleted and balances reversed.')) {
+  function handleUndoImport(importId: number) {
+    setConfirmUndoImportId(importId)
+  }
+
+  async function confirmAndUndoImport() {
+    if (confirmUndoImportId === null) {
       return
     }
+    const importId = confirmUndoImportId
+    setConfirmUndoImportId(null)
 
     setActionLoadingId(importId)
     setHistoryError(null)
@@ -512,25 +552,20 @@ function ImportsPage() {
               <span className="form-control">
                 <Landmark size={18} />
 
-                <select
+                <AccountPicker
+                  accounts={accounts}
                   value={accountId}
-                  onChange={(event) => setAccountId(event.target.value)}
+                  onChange={setAccountId}
+                  placeholder={
+                    accountsLoading
+                      ? 'Loading accounts...'
+                      : accounts.length === 0
+                        ? 'No active accounts available'
+                        : 'Select an account'
+                  }
                   disabled={accountsLoading || accounts.length === 0}
-                >
-                  {accountsLoading && (
-                    <option value="">Loading accounts...</option>
-                  )}
-
-                  {!accountsLoading && accounts.length === 0 && (
-                    <option value="">No active accounts available</option>
-                  )}
-
-                  {accounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {account.name} · {account.currency}
-                    </option>
-                  ))}
-                </select>
+                  ariaLabel="Import target account"
+                />
               </span>
             </label>
 
@@ -976,6 +1011,7 @@ function ImportsPage() {
                       onClick={() => {
                         setTrackedImport(item)
                         setLookupId(String(item.id))
+                        setSearchParams({ importId: String(item.id) }, { replace: true })
                       }}
                       type="button"
                     >
@@ -1036,6 +1072,17 @@ function ImportsPage() {
           </>
         )}
       </section>
+
+      <ConfirmDialog
+        open={confirmUndoImportId !== null}
+        title="Undo import?"
+        message="Undo this import? Committed transactions will be deleted and balances reversed."
+        confirmLabel="Undo import"
+        danger
+        busy={actionLoadingId !== null}
+        onConfirm={() => void confirmAndUndoImport()}
+        onCancel={() => setConfirmUndoImportId(null)}
+      />
     </main>
   )
 }

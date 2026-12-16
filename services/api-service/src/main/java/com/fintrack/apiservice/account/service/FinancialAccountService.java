@@ -74,13 +74,17 @@ public class FinancialAccountService {
     }
 
     public PageResponse<FinancialAccountResponse> getAccounts(Long userId, int page, int size) {
+        return getAccounts(userId, page, size, null);
+    }
+
+    public PageResponse<FinancialAccountResponse> getAccounts(Long userId, int page, int size, String query) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
 
-        Page<FinancialAccountResponse> accountPage = accountRepository
-                        .findAllByUserId(userId, pageable)
-                        .map(mapper::toResponse);
+        Page<FinancialAccount> rawPage = (query != null && !query.isBlank())
+                ? accountRepository.findAllByUserIdAndNameContainingIgnoreCase(userId, query.trim(), pageable)
+                : accountRepository.findAllByUserId(userId, pageable);
 
-        return new PageResponse<>(accountPage);
+        return new PageResponse<>(rawPage.map(mapper::toResponse));
     }
 
     public FinancialAccountResponse getAccount(Long userId, Long accountId) {

@@ -15,6 +15,8 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import AccountPicker from '../components/common/AccountPicker'
+import ConfirmDialog from '../components/common/ConfirmDialog'
 import { useAuth } from '../auth/useAuth'
 import { accountApi } from '../services/accountApi'
 import { ApiError } from '../services/apiClient'
@@ -192,20 +194,22 @@ function TransactionsPage() {
   const [detailsMessage, setDetailsMessage] = useState<string | null>(null)
 
   const [submitting, setSubmitting] = useState(false)
+  const [confirmDeleteTransaction, setConfirmDeleteTransaction] =
+    useState<FinancialTransaction | null>(null)
 
   useEffect(() => {
     let active = true
 
     Promise.all([
-      accountApi.getAccounts(0, 100),
+      accountApi.getAllAccounts(false),
       categoryApi.getCategories(),
     ])
-      .then(([accountPage, categoryList]) => {
+      .then(([allAccounts, categoryList]) => {
         if (!active) {
           return
         }
 
-        setAccounts(accountPage.content)
+        setAccounts(allAccounts)
         setCategories(categoryList)
         setResourceError(null)
       })
@@ -396,16 +400,22 @@ function TransactionsPage() {
     }
   }
 
-  async function handleDeleteTransaction(transaction: FinancialTransaction) {
-    if (!window.confirm('Delete this transaction? Its balance effect will be reversed.')) {
+  function handleDeleteTransaction(transaction: FinancialTransaction) {
+    setConfirmDeleteTransaction(transaction)
+  }
+
+  async function confirmAndDeleteTransaction() {
+    if (!confirmDeleteTransaction) {
       return
     }
+    const transaction = confirmDeleteTransaction
 
     setSubmitting(true)
     setDetailsMessage(null)
 
     try {
       await transactionApi.deleteTransaction(transaction.id, transaction.version)
+      setConfirmDeleteTransaction(null)
       setDetailsDialogOpen(false)
       setSelectedTransaction(null)
       setPageMessage('Transaction deleted and balance reversed.')
@@ -583,22 +593,19 @@ function TransactionsPage() {
         >
           <label>
             Account
-            <select
-              onChange={(event) =>
+            <AccountPicker
+              accounts={accounts}
+              value={filterForm.accountId}
+              onChange={(nextAccountId) =>
                 setFilterForm((current) => ({
                   ...current,
-                  accountId: event.target.value,
+                  accountId: nextAccountId,
                 }))
               }
-              value={filterForm.accountId}
-            >
-              <option value="">All accounts</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </select>
+              includeAllOption
+              allOptionLabel="All accounts"
+              ariaLabel="Filter by account"
+            />
           </label>
 
           <label>
@@ -893,23 +900,18 @@ function TransactionsPage() {
                   Account
                   <div className="form-control">
                     <Landmark size={18} />
-                    <select
-                      onChange={(event) =>
+                    <AccountPicker
+                      accounts={activeAccounts}
+                      value={createForm.accountId}
+                      onChange={(nextAccountId) =>
                         setCreateForm((current) => ({
                           ...current,
-                          accountId: event.target.value,
+                          accountId: nextAccountId,
                         }))
                       }
                       required
-                      value={createForm.accountId}
-                    >
-                      <option value="">Select an account</option>
-                      {activeAccounts.map((account) => (
-                        <option key={account.id} value={account.id}>
-                          {account.name}
-                        </option>
-                      ))}
-                    </select>
+                      ariaLabel="Transaction account"
+                    />
                   </div>
                   {createErrors.accountId && (
                     <span className="field-error">
@@ -1252,6 +1254,17 @@ function TransactionsPage() {
           </section>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteTransaction !== null}
+        title="Delete transaction?"
+        message="Delete this transaction? Its balance effect will be reversed."
+        confirmLabel="Delete"
+        danger
+        busy={submitting}
+        onConfirm={() => void confirmAndDeleteTransaction()}
+        onCancel={() => setConfirmDeleteTransaction(null)}
+      />
     </div>
   )
 }

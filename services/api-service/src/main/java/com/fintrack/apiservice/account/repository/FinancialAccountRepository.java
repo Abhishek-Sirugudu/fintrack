@@ -18,6 +18,9 @@ public interface FinancialAccountRepository extends JpaRepository<FinancialAccou
     Page<FinancialAccount> findAllByUserId(Long userId, Pageable pageable);
 
     @EntityGraph(attributePaths = "user")
+    Page<FinancialAccount> findAllByUserIdAndNameContainingIgnoreCase(Long userId, String name, Pageable pageable);
+
+    @EntityGraph(attributePaths = "user")
     Optional<FinancialAccount> findByIdAndUserId(Long accountId, Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

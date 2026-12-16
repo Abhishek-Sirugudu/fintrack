@@ -6,6 +6,7 @@ import {
   PublicOnlyRoute,
 } from './components/routing/RouteGuards'
 import AccountsPage from './pages/AccountsPage'
+import AdminUsersPage from './pages/AdminUsersPage'
 import BudgetsPage from './pages/BudgetsPage'
 import CategoriesPage from './pages/CategoriesPage'
 import DashboardPage from './pages/DashboardPage'
@@ -42,6 +43,7 @@ function App() {
           <Route path="imports" element={<ImportsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="admin/users" element={<AdminUsersPage />} />
         </Route>
       </Route>
 

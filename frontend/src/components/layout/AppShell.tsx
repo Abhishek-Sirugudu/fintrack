@@ -10,6 +10,7 @@ import {
   Menu,
   PiggyBank,
   ReceiptText,
+  ShieldCheck,
   Tags,
   UserRoundCog,
   X,
@@ -154,6 +155,21 @@ function AppShell() {
                 )}
             </NavLink>
           ))}
+
+          {user?.role === 'ADMIN' && (
+            <NavLink
+              className={({ isActive }) =>
+                `navigation-link ${
+                  isActive ? 'navigation-link--active' : ''
+                }`
+              }
+              to="/admin/users"
+              onClick={closeMenu}
+            >
+              <ShieldCheck size={20} strokeWidth={1.9} />
+              <span>Admin Users</span>
+            </NavLink>
+          )}
         </nav>
 
         <div className="sidebar__footer">

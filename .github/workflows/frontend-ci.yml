@@ -1,0 +1,97 @@
+name: Frontend and E2E CI
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-unit:
+    name: Lint, Vitest, and Vite Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit & Component Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  playwright-e2e:
+    name: Playwright E2E against Docker Compose
+    runs-on: ubuntu-latest
+    needs: frontend-unit
+    if: ${{ secrets.LOCALSTACK_AUTH_TOKEN != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium
+
+      - name: Start FinTrack stack
+        env:
+          LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
+        run: |
+          docker compose -f infrastructure/docker-compose.yml up -d --build
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8080/actuator/health/readiness >/dev/null; then
+              break
+            fi
+            sleep 5
+          done
+
+      - name: Start frontend dev server and run Playwright
+        working-directory: frontend
+        env:
+          VITE_API_PROXY_TARGET: http://localhost:8080
+        run: |
+          nohup npm run dev -- --port 5173 >/tmp/vite.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -sf http://localhost:5173 >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          npm run test:e2e
+
+      - name: Tear down FinTrack stack
+        if: always()
+        run: docker compose -f infrastructure/docker-compose.yml down -v

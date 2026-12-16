@@ -42,6 +42,7 @@ export interface UserProfile {
   currency: SupportedCurrency
   role: 'USER' | 'ADMIN'
   createdAt: string
+  active?: boolean
   emailVerified?: boolean
   totpEnabled?: boolean
 }

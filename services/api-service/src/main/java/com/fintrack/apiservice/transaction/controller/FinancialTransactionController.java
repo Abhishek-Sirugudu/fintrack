@@ -7,7 +7,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,10 +34,12 @@ public class FinancialTransactionController {
             summary = "Create transaction",
             description = "Creates a manual transaction and immediately updates the associated account balance"
     )
-    public ResponseEntity<FinancialTransactionResponse> createTransaction(@AuthenticationPrincipal AuthenticatedUserPrincipal principal,
-                                                                          @Valid @RequestBody FinancialTransactionCreateRequest request) {
+    public ResponseEntity<FinancialTransactionResponse> createTransaction(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @RequestHeader("Idempotency-Key") @NotBlank(message = "Idempotency-Key header is required") @Size(max = 128, message = "Idempotency-Key must not exceed 128 characters") String idempotencyKey,
+            @Valid @RequestBody FinancialTransactionCreateRequest request) {
 
-        FinancialTransactionResponse response = transactionService.createTransaction(principal.getUserId(), request);
+        FinancialTransactionResponse response = transactionService.createTransaction(principal.getUserId(), request, idempotencyKey);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }

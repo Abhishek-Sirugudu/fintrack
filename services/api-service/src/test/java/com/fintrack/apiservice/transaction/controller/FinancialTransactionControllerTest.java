@@ -15,6 +15,7 @@ import com.fintrack.apiservice.transaction.entity.TransactionSource;
 import com.fintrack.apiservice.transaction.entity.TransactionType;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionNotFoundException;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionVersionConflictException;
+import com.fintrack.apiservice.transaction.exception.IdempotencyKeyConflictException;
 import com.fintrack.apiservice.transaction.service.FinancialTransactionService;
 import com.fintrack.apiservice.user.entity.Role;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,10 +72,11 @@ class FinancialTransactionControllerTest {
     void createTransactionReturnsCreatedAndUsesAuthenticatedUserId() throws Exception {
         FinancialTransactionResponse response = createResponse();
 
-        when(transactionService.createTransaction(eq(7L), any(FinancialTransactionCreateRequest.class))).thenReturn(response);
+        when(transactionService.createTransaction(eq(7L), any(FinancialTransactionCreateRequest.class), eq("idem-key-1"))).thenReturn(response);
 
         mockMvc.perform(
                         post("/api/v1/transactions")
+                                .header("Idempotency-Key", "idem-key-1")
                                 .header("Authorization", "Bearer valid-token")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
@@ -108,7 +110,7 @@ class FinancialTransactionControllerTest {
 
         ArgumentCaptor<FinancialTransactionCreateRequest> requestCaptor = ArgumentCaptor.forClass(FinancialTransactionCreateRequest.class);
 
-        verify(transactionService).createTransaction(eq(7L), requestCaptor.capture());
+        verify(transactionService).createTransaction(eq(7L), requestCaptor.capture(), eq("idem-key-1"));
 
         FinancialTransactionCreateRequest capturedRequest = requestCaptor.getValue();
 
@@ -124,6 +126,7 @@ class FinancialTransactionControllerTest {
     void createTransactionWithoutJwtReturnsUnauthorized() throws Exception {
         mockMvc.perform(
                         post("/api/v1/transactions")
+                                .header("Idempotency-Key", "idem-key-1")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(validRequestJson())
                 )
@@ -136,6 +139,7 @@ class FinancialTransactionControllerTest {
     void createTransactionWithZeroAmountReturnsBadRequest() throws Exception {
         mockMvc.perform(
                         post("/api/v1/transactions")
+                                .header("Idempotency-Key", "idem-key-1")
                                 .header("Authorization", "Bearer valid-token")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
@@ -158,6 +162,7 @@ class FinancialTransactionControllerTest {
     void createTransactionWithTooManyDecimalPlacesReturnsBadRequest() throws Exception {
         mockMvc.perform(
                         post("/api/v1/transactions")
+                                .header("Idempotency-Key", "idem-key-1")
                                 .header("Authorization", "Bearer valid-token")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
@@ -180,6 +185,7 @@ class FinancialTransactionControllerTest {
     void createTransactionWithBlankMerchantReturnsBadRequest() throws Exception {
         mockMvc.perform(
                         post("/api/v1/transactions")
+                                .header("Idempotency-Key", "idem-key-1")
                                 .header("Authorization", "Bearer valid-token")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
@@ -202,6 +208,7 @@ class FinancialTransactionControllerTest {
     void createTransactionWithFutureDateReturnsBadRequest() throws Exception {
         mockMvc.perform(
                         post("/api/v1/transactions")
+                                .header("Idempotency-Key", "idem-key-1")
                                 .header("Authorization", "Bearer valid-token")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
@@ -222,11 +229,12 @@ class FinancialTransactionControllerTest {
 
     @Test
     void createTransactionForMissingOrUnownedAccountReturnsNotFound() throws Exception {
-        when(transactionService.createTransaction(eq(7L), any(FinancialTransactionCreateRequest.class)))
+        when(transactionService.createTransaction(eq(7L), any(FinancialTransactionCreateRequest.class), eq("idem-key-1")))
                 .thenThrow(new FinancialAccountNotFoundException());
 
         mockMvc.perform(
                         post("/api/v1/transactions")
+                                .header("Idempotency-Key", "idem-key-1")
                                 .header("Authorization", "Bearer valid-token")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(validRequestJson())
@@ -236,11 +244,12 @@ class FinancialTransactionControllerTest {
 
     @Test
     void createTransactionForClosedAccountReturnsConflict() throws Exception {
-        when(transactionService.createTransaction(eq(7L), any(FinancialTransactionCreateRequest.class)))
+        when(transactionService.createTransaction(eq(7L), any(FinancialTransactionCreateRequest.class), eq("idem-key-1")))
                 .thenThrow(new FinancialAccountClosedException());
 
         mockMvc.perform(
                         post("/api/v1/transactions")
+                                .header("Idempotency-Key", "idem-key-1")
                                 .header("Authorization", "Bearer valid-token")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(validRequestJson())
@@ -680,6 +689,48 @@ class FinancialTransactionControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(transactionService).deleteTransaction(7L, 41L, 0L);
+    }
+
+    @Test
+    void createTransactionWithoutIdempotencyKeyReturnsBadRequest() throws Exception {
+        mockMvc.perform(
+                        post("/api/v1/transactions")
+                                .header("Authorization", "Bearer valid-token")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                    {
+                                      "accountId": 15,
+                                      "transactionType": "EXPENSE",
+                                      "amount": 83.42,
+                                      "transactionDate": "2026-08-03"
+                                    }
+                                    """)
+                )
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(transactionService);
+    }
+
+    @Test
+    void createTransactionWithConflictingIdempotencyKeyReturnsConflict() throws Exception {
+        when(transactionService.createTransaction(eq(7L), any(FinancialTransactionCreateRequest.class), eq("idem-key-conflict")))
+                .thenThrow(new IdempotencyKeyConflictException());
+
+        mockMvc.perform(
+                        post("/api/v1/transactions")
+                                .header("Authorization", "Bearer valid-token")
+                                .header("Idempotency-Key", "idem-key-conflict")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                    {
+                                      "accountId": 15,
+                                      "transactionType": "EXPENSE",
+                                      "amount": 83.42,
+                                      "transactionDate": "2026-08-03"
+                                    }
+                                    """)
+                )
+                .andExpect(status().isConflict());
     }
 
     private FinancialTransactionResponse createOverriddenCategoryResponse() {

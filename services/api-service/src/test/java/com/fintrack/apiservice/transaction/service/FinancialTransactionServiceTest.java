@@ -14,13 +14,16 @@ import com.fintrack.apiservice.transaction.dto.*;
 import com.fintrack.apiservice.transaction.entity.FinancialTransaction;
 import com.fintrack.apiservice.transaction.entity.FinancialTransactionAudit;
 import com.fintrack.apiservice.transaction.entity.ProcessingStatus;
+import com.fintrack.apiservice.transaction.entity.TransactionIdempotencyKey;
 import com.fintrack.apiservice.transaction.entity.TransactionSource;
 import com.fintrack.apiservice.transaction.entity.TransactionType;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionNotFoundException;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionVersionConflictException;
+import com.fintrack.apiservice.transaction.exception.IdempotencyKeyConflictException;
 import com.fintrack.apiservice.transaction.mapper.FinancialTransactionMapper;
 import com.fintrack.apiservice.transaction.repository.FinancialTransactionAuditRepository;
 import com.fintrack.apiservice.transaction.repository.FinancialTransactionRepository;
+import com.fintrack.apiservice.transaction.repository.TransactionIdempotencyKeyRepository;
 import com.fintrack.eventcontracts.TransactionProcessingReason;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,7 +31,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -55,6 +60,12 @@ class FinancialTransactionServiceTest {
 
     @Mock
     private FinancialTransactionAuditRepository auditRepository;
+
+    @Mock
+    private TransactionIdempotencyKeyRepository idempotencyKeyRepository;
+
+    @Spy
+    private JsonMapper jsonMapper = JsonMapper.builder().build();
 
     @Mock
     private FinancialAccountRepository accountRepository;
@@ -628,5 +639,64 @@ class FinancialTransactionServiceTest {
         assertThatThrownBy(() -> transactionService.deleteTransaction(7L, 41L, 2L))
                 .isInstanceOf(FinancialTransactionVersionConflictException.class);
         assertThat(transaction.isDeleted()).isFalse();
+    }
+
+    @Test
+    void createTransactionWithIdempotencyKeyReplaysStoredResponseForIdenticalBody() {
+        FinancialAccount account = createActiveAccount(new BigDecimal("1000.00"));
+        FinancialTransactionCreateRequest request = createRequest(TransactionType.EXPENSE, new BigDecimal("50.00"));
+        FinancialTransactionResponse createdResponse = new FinancialTransactionResponse(
+                41L, 15L, "Primary Checking", null, null, TransactionType.EXPENSE,
+                new BigDecimal("50.00"), null, null, LocalDate.of(2026, 8, 3),
+                ProcessingStatus.PENDING, TransactionSource.MANUAL, false, 0L, null, null
+        );
+
+        when(idempotencyKeyRepository.findByUserIdAndIdempotencyKey(7L, "key-1"))
+                .thenReturn(Optional.empty());
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L)).thenReturn(Optional.of(account));
+        mockTransactionSaveWithId(41L);
+        when(transactionMapper.toResponse(any(FinancialTransaction.class))).thenReturn(createdResponse);
+
+        FinancialTransactionResponse first = transactionService.createTransaction(7L, request, "key-1");
+        assertThat(first.getId()).isEqualTo(41L);
+
+        ArgumentCaptor<TransactionIdempotencyKey> keyCaptor = ArgumentCaptor.forClass(TransactionIdempotencyKey.class);
+        verify(idempotencyKeyRepository).save(keyCaptor.capture());
+
+        when(idempotencyKeyRepository.findByUserIdAndIdempotencyKey(7L, "key-1"))
+                .thenReturn(Optional.of(keyCaptor.getValue()));
+
+        FinancialTransactionResponse replay = transactionService.createTransaction(7L, request, "key-1");
+        assertThat(replay.getId()).isEqualTo(41L);
+        verify(transactionRepository).save(any(FinancialTransaction.class));
+    }
+
+    @Test
+    void createTransactionWithSameIdempotencyKeyAndDifferentBodyThrowsConflict() {
+        FinancialAccount account = createActiveAccount(new BigDecimal("1000.00"));
+        FinancialTransactionCreateRequest firstRequest = createRequest(TransactionType.EXPENSE, new BigDecimal("50.00"));
+        FinancialTransactionCreateRequest secondRequest = createRequest(TransactionType.EXPENSE, new BigDecimal("99.00"));
+        FinancialTransactionResponse createdResponse = new FinancialTransactionResponse(
+                41L, 15L, "Primary Checking", null, null, TransactionType.EXPENSE,
+                new BigDecimal("50.00"), null, null, LocalDate.of(2026, 8, 3),
+                ProcessingStatus.PENDING, TransactionSource.MANUAL, false, 0L, null, null
+        );
+
+        when(idempotencyKeyRepository.findByUserIdAndIdempotencyKey(7L, "key-1"))
+                .thenReturn(Optional.empty());
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L)).thenReturn(Optional.of(account));
+        mockTransactionSaveWithId(41L);
+        when(transactionMapper.toResponse(any(FinancialTransaction.class))).thenReturn(createdResponse);
+
+        transactionService.createTransaction(7L, firstRequest, "key-1");
+
+        ArgumentCaptor<TransactionIdempotencyKey> keyCaptor = ArgumentCaptor.forClass(TransactionIdempotencyKey.class);
+        verify(idempotencyKeyRepository).save(keyCaptor.capture());
+
+        when(idempotencyKeyRepository.findByUserIdAndIdempotencyKey(7L, "key-1"))
+                .thenReturn(Optional.of(keyCaptor.getValue()));
+
+        assertThatThrownBy(() -> transactionService.createTransaction(7L, secondRequest, "key-1"))
+                .isInstanceOf(IdempotencyKeyConflictException.class);
     }
 }

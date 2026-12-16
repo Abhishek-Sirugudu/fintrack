@@ -175,6 +175,9 @@ function TransactionsPage() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] =
     useState<FinancialTransaction | null>(null)
+  const [createIdempotencyKey, setCreateIdempotencyKey] = useState(() =>
+    crypto.randomUUID(),
+  )
   const [createForm, setCreateForm] =
     useState<CreateForm>(createEmptyTransactionForm)
   const [createErrors, setCreateErrors] =
@@ -304,6 +307,7 @@ function TransactionsPage() {
     )
 
     setEditingTransaction(null)
+    setCreateIdempotencyKey(crypto.randomUUID())
     setCreateForm({
       ...createEmptyTransactionForm(),
       accountId: firstActiveAccount
@@ -365,7 +369,8 @@ function TransactionsPage() {
           'Transaction updated. Account balance and budgets are being refreshed.',
         )
       } else {
-        await transactionApi.createTransaction(payload)
+        await transactionApi.createTransaction(payload, createIdempotencyKey)
+        setCreateIdempotencyKey(crypto.randomUUID())
         setPageMessage(
           'Transaction created. Its category and budget effects may take a few seconds to finish processing.',
         )

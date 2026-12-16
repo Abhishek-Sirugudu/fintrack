@@ -34,9 +34,15 @@ export const transactionApi = {
     )
   },
 
-  createTransaction(request: FinancialTransactionCreateRequest) {
+  createTransaction(
+    request: FinancialTransactionCreateRequest,
+    idempotencyKey: string,
+  ) {
     return apiRequest<FinancialTransaction>('/api/v1/transactions', {
       method: 'POST',
+      headers: {
+        'Idempotency-Key': idempotencyKey,
+      },
       body: JSON.stringify(request),
     })
   },

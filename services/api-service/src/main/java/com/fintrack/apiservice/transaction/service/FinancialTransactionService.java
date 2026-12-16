@@ -13,26 +13,38 @@ import com.fintrack.apiservice.transaction.dto.*;
 import com.fintrack.apiservice.transaction.entity.FinancialTransaction;
 import com.fintrack.apiservice.transaction.entity.FinancialTransactionAudit;
 import com.fintrack.apiservice.transaction.entity.ProcessingStatus;
+import com.fintrack.apiservice.transaction.entity.TransactionIdempotencyKey;
 import com.fintrack.apiservice.transaction.entity.TransactionType;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionNotFoundException;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionVersionConflictException;
+import com.fintrack.apiservice.transaction.exception.IdempotencyKeyConflictException;
 import com.fintrack.apiservice.transaction.mapper.FinancialTransactionMapper;
 import com.fintrack.apiservice.transaction.repository.FinancialTransactionAuditRepository;
 import com.fintrack.apiservice.transaction.repository.FinancialTransactionRepository;
 import com.fintrack.apiservice.transaction.repository.FinancialTransactionSpecifications;
+import com.fintrack.apiservice.transaction.repository.TransactionIdempotencyKeyRepository;
 import com.fintrack.eventcontracts.TransactionProcessingReason;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @Transactional(readOnly = true)
@@ -40,27 +52,67 @@ public class FinancialTransactionService {
 
     private final FinancialTransactionRepository transactionRepository;
     private final FinancialTransactionAuditRepository auditRepository;
+    private final TransactionIdempotencyKeyRepository idempotencyKeyRepository;
     private final FinancialAccountRepository accountRepository;
     private final FinancialTransactionMapper transactionMapper;
     private final CategoryRepository categoryRepository;
     private final OutboxEventWriter outboxEventWriter;
+    private final JsonMapper jsonMapper;
 
     public FinancialTransactionService(FinancialTransactionRepository transactionRepository,
                                        FinancialTransactionAuditRepository auditRepository,
+                                       TransactionIdempotencyKeyRepository idempotencyKeyRepository,
                                        FinancialAccountRepository accountRepository,
                                        FinancialTransactionMapper transactionMapper,
                                        CategoryRepository categoryRepository,
-                                       OutboxEventWriter outboxEventWriter) {
+                                       OutboxEventWriter outboxEventWriter,
+                                       JsonMapper jsonMapper) {
         this.transactionRepository = transactionRepository;
         this.auditRepository = auditRepository;
+        this.idempotencyKeyRepository = idempotencyKeyRepository;
         this.accountRepository = accountRepository;
         this.transactionMapper = transactionMapper;
         this.categoryRepository = categoryRepository;
         this.outboxEventWriter = outboxEventWriter;
+        this.jsonMapper = jsonMapper;
     }
 
     @Transactional
     public FinancialTransactionResponse createTransaction(Long userId, FinancialTransactionCreateRequest request) {
+        return executeCreateTransaction(userId, request);
+    }
+
+    @Transactional
+    public FinancialTransactionResponse createTransaction(Long userId, FinancialTransactionCreateRequest request, String idempotencyKey) {
+        String normalizedKey = idempotencyKey.strip();
+        String requestHash = hashCreateRequest(request);
+
+        Optional<TransactionIdempotencyKey> existing = idempotencyKeyRepository
+                .findByUserIdAndIdempotencyKey(userId, normalizedKey);
+
+        if (existing.isPresent()) {
+            TransactionIdempotencyKey record = existing.get();
+            if (!record.getRequestHash().equals(requestHash)) {
+                throw new IdempotencyKeyConflictException();
+            }
+
+            return jsonMapper.convertValue(record.getResponseBody(), FinancialTransactionResponse.class);
+        }
+
+        FinancialTransactionResponse response = executeCreateTransaction(userId, request);
+        Map<String, Object> responseBody = jsonMapper.convertValue(response, new TypeReference<Map<String, Object>>() {});
+        idempotencyKeyRepository.save(TransactionIdempotencyKey.create(
+                userId,
+                normalizedKey,
+                requestHash,
+                HttpStatus.CREATED.value(),
+                responseBody
+        ));
+
+        return response;
+    }
+
+    private FinancialTransactionResponse executeCreateTransaction(Long userId, FinancialTransactionCreateRequest request) {
         FinancialAccount account = lockOpenAccount(request.getAccountId(), userId);
 
         FinancialTransaction transaction = FinancialTransaction.createManual(
@@ -83,6 +135,25 @@ public class FinancialTransactionService {
         );
 
         return transactionMapper.toResponse(savedTransaction);
+    }
+
+    private String hashCreateRequest(FinancialTransactionCreateRequest request) {
+        String canonicalPayload = String.join("|",
+                String.valueOf(request.getAccountId()),
+                String.valueOf(request.getTransactionType()),
+                request.getAmount() != null ? request.getAmount().stripTrailingZeros().toPlainString() : "",
+                Objects.toString(normalizeOptionalText(request.getMerchant()), ""),
+                Objects.toString(normalizeOptionalText(request.getDescription()), ""),
+                String.valueOf(request.getTransactionDate())
+        );
+
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(canonicalPayload.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 algorithm is unavailable", exception);
+        }
     }
 
     @Transactional

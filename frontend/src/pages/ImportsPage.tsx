@@ -108,6 +108,8 @@ function ImportsPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [duplicateConfirmRequired, setDuplicateConfirmRequired] =
+    useState(false)
 
   const [lookupId, setLookupId] = useState('')
   const [lookupLoading, setLookupLoading] = useState(false)
@@ -243,10 +245,23 @@ function ImportsPage() {
 
     setUploading(true)
 
+    await submitImportUpload(false)
+  }
+
+  async function submitImportUpload(confirmDuplicate: boolean) {
+    if (!selectedFile) {
+      return
+    }
+
+    setUploading(true)
+    setUploadError(null)
+    setDuplicateConfirmRequired(false)
+
     try {
       const response = await transactionImportApi.submitImport(
         Number(accountId),
         selectedFile,
+        confirmDuplicate,
       )
 
       setTrackedImport(response)
@@ -254,9 +269,14 @@ function ImportsPage() {
       setSelectedFile(null)
       setPollingError(null)
     } catch (error) {
-      setUploadError(
-        getErrorMessage(error, 'The CSV file could not be submitted.'),
-      )
+      if (error instanceof ApiError && error.status === 409) {
+        setDuplicateConfirmRequired(true)
+        setUploadError(error.message)
+      } else {
+        setUploadError(
+          getErrorMessage(error, 'The CSV file could not be submitted.'),
+        )
+      }
     } finally {
       setUploading(false)
     }
@@ -428,6 +448,7 @@ function ImportsPage() {
                 onChange={(event) => {
                   setSelectedFile(event.target.files?.[0] ?? null)
                   setUploadError(null)
+                  setDuplicateConfirmRequired(false)
                 }}
               />
 
@@ -449,6 +470,17 @@ function ImportsPage() {
                 </small>
               </span>
             </label>
+
+            {duplicateConfirmRequired && selectedFile && (
+              <button
+                className="button button--secondary import-submit"
+                disabled={uploading}
+                onClick={() => void submitImportUpload(true)}
+                type="button"
+              >
+                Confirm duplicate import
+              </button>
+            )}
 
             <button
               className="button button--primary import-submit"

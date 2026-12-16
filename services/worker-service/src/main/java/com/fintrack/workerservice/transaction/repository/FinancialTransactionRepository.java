@@ -1,6 +1,7 @@
 package com.fintrack.workerservice.transaction.repository;
 
 import com.fintrack.workerservice.transaction.entity.FinancialTransaction;
+import com.fintrack.workerservice.transaction.entity.TransactionType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -48,4 +49,20 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
               AND ft.deletedAt IS NULL
             """)
     long countByImportId(@Param("importId") Long importId);
+
+    @Query("""
+            SELECT CASE WHEN COUNT(ft) > 0 THEN true ELSE false END
+            FROM FinancialTransaction ft
+            WHERE ft.accountId = :accountId
+              AND ft.deletedAt IS NULL
+              AND ft.transactionDate = :transactionDate
+              AND ft.transactionType = :transactionType
+              AND ft.amount = :amount
+              AND LOWER(COALESCE(ft.merchant, '')) = LOWER(COALESCE(:merchant, ''))
+            """)
+    boolean existsLookalike(@Param("accountId") Long accountId,
+                            @Param("transactionDate") LocalDate transactionDate,
+                            @Param("transactionType") TransactionType transactionType,
+                            @Param("amount") BigDecimal amount,
+                            @Param("merchant") String merchant);
 }

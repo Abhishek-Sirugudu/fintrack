@@ -2,12 +2,17 @@ import type { TransactionImport } from '../types/transactionImport'
 import { apiDownload, apiRequest } from './apiClient'
 
 export const transactionImportApi = {
-  submitImport(accountId: number, file: File) {
+  submitImport(accountId: number, file: File, confirmDuplicate = false) {
     const formData = new FormData()
     formData.append('file', file)
 
+    const params = new URLSearchParams({ accountId: String(accountId) })
+    if (confirmDuplicate) {
+      params.set('confirmDuplicate', 'true')
+    }
+
     return apiRequest<TransactionImport>(
-      `/api/v1/imports?accountId=${encodeURIComponent(String(accountId))}`,
+      `/api/v1/imports?${params.toString()}`,
       {
         method: 'POST',
         body: formData,

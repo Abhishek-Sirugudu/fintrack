@@ -23,6 +23,7 @@ export interface FinancialTransaction {
   processingStatus: ProcessingStatus
   source: TransactionSource
   manualCategoryOverride: boolean
+  needsReview?: boolean
   version: number
   createdAt: string
   updatedAt: string

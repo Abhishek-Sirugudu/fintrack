@@ -779,6 +779,11 @@ function TransactionsPage() {
                       >
                         {formatLabel(transaction.processingStatus)}
                       </span>
+                      {transaction.needsReview && (
+                        <span className="transaction-status transaction-status--failed">
+                          Needs review
+                        </span>
+                      )}
                     </div>
 
                     <button

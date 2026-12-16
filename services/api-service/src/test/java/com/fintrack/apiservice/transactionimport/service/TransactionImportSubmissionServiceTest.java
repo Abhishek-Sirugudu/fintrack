@@ -7,9 +7,11 @@ import com.fintrack.apiservice.account.exception.FinancialAccountNotFoundExcepti
 import com.fintrack.apiservice.account.repository.FinancialAccountRepository;
 import com.fintrack.apiservice.transactionimport.dto.TransactionImportResponse;
 import com.fintrack.apiservice.transactionimport.entity.TransactionImport;
+import com.fintrack.apiservice.transactionimport.exception.DuplicateImportFileException;
 import com.fintrack.apiservice.transactionimport.exception.InvalidTransactionImportFileException;
 import com.fintrack.apiservice.transactionimport.exception.TransactionImportStorageException;
 import com.fintrack.apiservice.transactionimport.mapper.TransactionImportMapper;
+import com.fintrack.apiservice.transactionimport.repository.TransactionImportRepository;
 import com.fintrack.apiservice.transactionimport.storage.TransactionImportStorageService;
 import com.fintrack.apiservice.transactionimport.validation.TransactionImportFileValidator;
 import org.junit.jupiter.api.Test;
@@ -63,6 +65,9 @@ class TransactionImportSubmissionServiceTest {
     private TransactionImportPersistenceService persistenceService;
 
     @Mock
+    private TransactionImportRepository transactionImportRepository;
+
+    @Mock
     private TransactionImportMapper transactionImportMapper;
 
     @InjectMocks
@@ -87,12 +92,13 @@ class TransactionImportSubmissionServiceTest {
         )).thenReturn(SOURCE_OBJECT_KEY);
 
         when(persistenceService.createQueuedImport(
-                7L,
-                15L,
-                ORIGINAL_FILE_NAME,
-                CONTENT_TYPE,
-                CSV_CONTENT.length,
-                SOURCE_OBJECT_KEY
+                eq(7L),
+                eq(15L),
+                eq(ORIGINAL_FILE_NAME),
+                eq(CONTENT_TYPE),
+                eq((long) CSV_CONTENT.length),
+                anyString(),
+                eq(SOURCE_OBJECT_KEY)
         )).thenReturn(transactionImport);
 
         when(transactionImportMapper.toResponse(transactionImport)).thenReturn(expectedResponse);
@@ -120,12 +126,13 @@ class TransactionImportSubmissionServiceTest {
         );
 
         inOrder.verify(persistenceService).createQueuedImport(
-                7L,
-                15L,
-                ORIGINAL_FILE_NAME,
-                CONTENT_TYPE,
-                CSV_CONTENT.length,
-                SOURCE_OBJECT_KEY
+                eq(7L),
+                eq(15L),
+                eq(ORIGINAL_FILE_NAME),
+                eq(CONTENT_TYPE),
+                eq((long) CSV_CONTENT.length),
+                anyString(),
+                eq(SOURCE_OBJECT_KEY)
         );
 
         inOrder.verify(transactionImportMapper).toResponse(transactionImport);
@@ -193,8 +200,7 @@ class TransactionImportSubmissionServiceTest {
         when(fileValidator.validate(file)).thenReturn(ORIGINAL_FILE_NAME);
         when(financialAccountRepository.findByIdAndUserId(15L, 7L))
                 .thenReturn(Optional.of(account));
-        when(file.getContentType()).thenReturn(CONTENT_TYPE);
-        when(file.getInputStream()).thenThrow(ioException);
+        when(file.getBytes()).thenThrow(ioException);
 
         assertThatThrownBy(() -> submissionService.submit(7L, 15L, file))
                 .isInstanceOf(TransactionImportStorageException.class)
@@ -251,12 +257,13 @@ class TransactionImportSubmissionServiceTest {
         )).thenReturn(SOURCE_OBJECT_KEY);
 
         when(persistenceService.createQueuedImport(
-                7L,
-                15L,
-                ORIGINAL_FILE_NAME,
-                CONTENT_TYPE,
-                CSV_CONTENT.length,
-                SOURCE_OBJECT_KEY
+                eq(7L),
+                eq(15L),
+                eq(ORIGINAL_FILE_NAME),
+                eq(CONTENT_TYPE),
+                eq((long) CSV_CONTENT.length),
+                anyString(),
+                eq(SOURCE_OBJECT_KEY)
         )).thenThrow(persistenceException);
 
         assertThatThrownBy(() -> submissionService.submit(7L, 15L, file))
@@ -285,12 +292,13 @@ class TransactionImportSubmissionServiceTest {
         )).thenReturn(SOURCE_OBJECT_KEY);
 
         when(persistenceService.createQueuedImport(
-                7L,
-                15L,
-                ORIGINAL_FILE_NAME,
-                CONTENT_TYPE,
-                CSV_CONTENT.length,
-                SOURCE_OBJECT_KEY
+                eq(7L),
+                eq(15L),
+                eq(ORIGINAL_FILE_NAME),
+                eq(CONTENT_TYPE),
+                eq((long) CSV_CONTENT.length),
+                anyString(),
+                eq(SOURCE_OBJECT_KEY)
         )).thenReturn(transactionImport);
 
         when(transactionImportMapper.toResponse(transactionImport)).thenThrow(mappingException);
@@ -299,6 +307,45 @@ class TransactionImportSubmissionServiceTest {
                 .isSameAs(mappingException);
 
         verify(storageService, never()).deleteQuietly(anyString());
+    }
+
+    @Test
+    void submitRejectsDuplicateFileWhenNotConfirmed() {
+        MockMultipartFile file = createFile();
+        FinancialAccount account = createAccount(AccountStatus.ACTIVE);
+
+        when(fileValidator.validate(file)).thenReturn(ORIGINAL_FILE_NAME);
+        when(financialAccountRepository.findByIdAndUserId(15L, 7L)).thenReturn(Optional.of(account));
+        when(transactionImportRepository.existsByAccountIdAndFileSha256AndStatusIn(eq(15L), anyString(), any()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> submissionService.submit(7L, 15L, file, false))
+                .isInstanceOf(DuplicateImportFileException.class);
+
+        verifyNoInteractions(storageService, persistenceService, transactionImportMapper);
+    }
+
+    @Test
+    void submitAllowsDuplicateFileWhenConfirmed() {
+        MockMultipartFile file = createFile();
+        FinancialAccount account = createAccount(AccountStatus.ACTIVE);
+        TransactionImport transactionImport = mock(TransactionImport.class);
+        TransactionImportResponse expectedResponse = mock(TransactionImportResponse.class);
+
+        when(fileValidator.validate(file)).thenReturn(ORIGINAL_FILE_NAME);
+        when(financialAccountRepository.findByIdAndUserId(15L, 7L)).thenReturn(Optional.of(account));
+        when(storageService.upload(eq(7L), any(InputStream.class), eq((long) CSV_CONTENT.length), eq(CONTENT_TYPE)))
+                .thenReturn(SOURCE_OBJECT_KEY);
+        when(persistenceService.createQueuedImport(
+                eq(7L), eq(15L), eq(ORIGINAL_FILE_NAME), eq(CONTENT_TYPE),
+                eq((long) CSV_CONTENT.length), anyString(), eq(SOURCE_OBJECT_KEY)
+        )).thenReturn(transactionImport);
+        when(transactionImportMapper.toResponse(transactionImport)).thenReturn(expectedResponse);
+
+        TransactionImportResponse result = submissionService.submit(7L, 15L, file, true);
+
+        assertThat(result).isSameAs(expectedResponse);
+        verify(transactionImportRepository, never()).existsByAccountIdAndFileSha256AndStatusIn(any(), any(), any());
     }
 
     private MockMultipartFile createFile() {

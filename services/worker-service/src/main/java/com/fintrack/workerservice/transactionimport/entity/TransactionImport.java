@@ -43,6 +43,9 @@ public class TransactionImport {
     @Column(name = "file_size_bytes", nullable = false, updatable = false)
     private Long fileSizeBytes;
 
+    @Column(name = "file_sha256", updatable = false, length = 64)
+    private String fileSha256;
+
     @Column(name = "source_object_key", nullable = false, updatable = false, unique = true, length = 1024)
     private String sourceObjectKey;
 

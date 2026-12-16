@@ -28,6 +28,7 @@ public class FinancialTransactionMapper {
                 transaction.getProcessingStatus(),
                 transaction.getSource(),
                 transaction.isManualCategoryOverride(),
+                transaction.isNeedsReview(),
                 transaction.getVersion(),
                 transaction.getCreatedAt(),
                 transaction.getUpdatedAt()

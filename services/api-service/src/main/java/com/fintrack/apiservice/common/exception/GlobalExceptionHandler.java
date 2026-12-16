@@ -12,6 +12,7 @@ import com.fintrack.apiservice.outbox.exception.OutboxEventNotFoundException;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionNotFoundException;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionVersionConflictException;
 import com.fintrack.apiservice.transaction.exception.IdempotencyKeyConflictException;
+import com.fintrack.apiservice.transactionimport.exception.DuplicateImportFileException;
 import com.fintrack.apiservice.transactionimport.exception.InvalidTransactionImportFileException;
 import com.fintrack.apiservice.transactionimport.exception.TransactionImportNotFoundException;
 import com.fintrack.apiservice.transactionimport.exception.TransactionImportRejectedOutputNotAvailableException;
@@ -314,6 +315,17 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.badRequest().body(response);
+    }
+
+    @ExceptionHandler(DuplicateImportFileException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateImportFile(DuplicateImportFileException exception) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                exception.getMessage(),
+                Map.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 
     @ExceptionHandler(InvalidTransactionImportFileException.class)

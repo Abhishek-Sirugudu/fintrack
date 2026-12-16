@@ -1,9 +1,10 @@
 package com.fintrack.apiservice.transaction.dto;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fintrack.apiservice.transaction.entity.ProcessingStatus;
 import com.fintrack.apiservice.transaction.entity.TransactionSource;
 import com.fintrack.apiservice.transaction.entity.TransactionType;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.math.BigDecimal;
@@ -11,7 +12,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 @Getter
-@AllArgsConstructor
 public class FinancialTransactionResponse {
 
     private final Long id;
@@ -40,9 +40,73 @@ public class FinancialTransactionResponse {
 
     private final boolean manualCategoryOverride;
 
+    private final boolean needsReview;
+
     private final Long version;
 
     private final Instant createdAt;
 
     private final Instant updatedAt;
+
+    public FinancialTransactionResponse(
+            Long id,
+            Long accountId,
+            String accountName,
+            Long categoryId,
+            String categoryName,
+            TransactionType transactionType,
+            BigDecimal amount,
+            String merchant,
+            String description,
+            LocalDate transactionDate,
+            ProcessingStatus processingStatus,
+            TransactionSource source,
+            boolean manualCategoryOverride,
+            Long version,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, accountId, accountName, categoryId, categoryName, transactionType, amount,
+                merchant, description, transactionDate, processingStatus, source,
+                manualCategoryOverride, false, version, createdAt, updatedAt);
+    }
+
+    @JsonCreator
+    public FinancialTransactionResponse(
+            @JsonProperty("id") Long id,
+            @JsonProperty("accountId") Long accountId,
+            @JsonProperty("accountName") String accountName,
+            @JsonProperty("categoryId") Long categoryId,
+            @JsonProperty("categoryName") String categoryName,
+            @JsonProperty("transactionType") TransactionType transactionType,
+            @JsonProperty("amount") BigDecimal amount,
+            @JsonProperty("merchant") String merchant,
+            @JsonProperty("description") String description,
+            @JsonProperty("transactionDate") LocalDate transactionDate,
+            @JsonProperty("processingStatus") ProcessingStatus processingStatus,
+            @JsonProperty("source") TransactionSource source,
+            @JsonProperty("manualCategoryOverride") boolean manualCategoryOverride,
+            @JsonProperty("needsReview") boolean needsReview,
+            @JsonProperty("version") Long version,
+            @JsonProperty("createdAt") Instant createdAt,
+            @JsonProperty("updatedAt") Instant updatedAt
+    ) {
+        this.id = id;
+        this.accountId = accountId;
+        this.accountName = accountName;
+        this.categoryId = categoryId;
+        this.categoryName = categoryName;
+        this.transactionType = transactionType;
+        this.amount = amount;
+        this.merchant = merchant;
+        this.description = description;
+        this.transactionDate = transactionDate;
+        this.processingStatus = processingStatus;
+        this.source = source;
+        this.manualCategoryOverride = manualCategoryOverride;
+        this.needsReview = needsReview;
+        this.version = version;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
 }

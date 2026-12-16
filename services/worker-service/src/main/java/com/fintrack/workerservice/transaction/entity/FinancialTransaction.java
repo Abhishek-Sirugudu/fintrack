@@ -69,6 +69,9 @@ public class FinancialTransaction {
     @Column(name = "manual_category_override", nullable = false)
     private boolean manualCategoryOverride;
 
+    @Column(name = "needs_review", nullable = false)
+    private boolean needsReview;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
@@ -127,5 +130,9 @@ public class FinancialTransaction {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    public void markNeedsReview() {
+        this.needsReview = true;
     }
 }

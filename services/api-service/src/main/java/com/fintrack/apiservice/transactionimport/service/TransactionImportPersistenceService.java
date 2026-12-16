@@ -34,6 +34,17 @@ public class TransactionImportPersistenceService {
                                                 String contentType,
                                                 long fileSizeBytes,
                                                 String sourceObjectKey) {
+        return createQueuedImport(userId, accountId, originalFileName, contentType, fileSizeBytes, null, sourceObjectKey);
+    }
+
+    @Transactional
+    public TransactionImport createQueuedImport(Long userId,
+                                                Long accountId,
+                                                String originalFileName,
+                                                String contentType,
+                                                long fileSizeBytes,
+                                                String fileSha256,
+                                                String sourceObjectKey) {
         FinancialAccount account = financialAccountRepository.findByIdAndUserId(accountId, userId)
                 .orElseThrow(FinancialAccountNotFoundException::new);
 
@@ -46,6 +57,7 @@ public class TransactionImportPersistenceService {
                 originalFileName,
                 contentType,
                 fileSizeBytes,
+                fileSha256,
                 sourceObjectKey
         );
 

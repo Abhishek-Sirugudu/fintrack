@@ -48,12 +48,14 @@ public class TransactionImportController {
     public ResponseEntity<TransactionImportResponse> submitImport(
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
             @RequestParam @Positive(message = "Account ID must be positive") Long accountId,
+            @RequestParam(defaultValue = "false") boolean confirmDuplicate,
             @RequestPart("file") MultipartFile file
     ) {
         TransactionImportResponse response = submissionService.submit(
                 principal.getUserId(),
                 accountId,
-                file
+                file,
+                confirmDuplicate
         );
 
         return ResponseEntity.accepted().body(response);

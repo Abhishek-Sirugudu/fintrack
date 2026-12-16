@@ -19,13 +19,17 @@ import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 
 public class TransactionImportItemWriter implements ItemWriter<ValidatedTransactionImportRow> {
@@ -71,14 +75,50 @@ public class TransactionImportItemWriter implements ItemWriter<ValidatedTransact
                 .orElseThrow(() -> new TransactionImportAccountUnavailableException(accountId, userId));
 
         List<FinancialTransaction> transactions = new ArrayList<>(chunk.size());
+        Set<LookalikeKey> seenInChunk = new HashSet<>();
 
         for (ValidatedTransactionImportRow row : chunk) {
             applyBalanceChange(account, row);
-            transactions.add(createTransaction(row));
+            FinancialTransaction transaction = createTransaction(row);
+            LookalikeKey lookalikeKey = LookalikeKey.from(row);
+
+            boolean lookalike = !seenInChunk.add(lookalikeKey)
+                    || financialTransactionRepository.existsLookalike(
+                    accountId,
+                    row.getTransactionDate(),
+                    row.getTransactionType(),
+                    row.getAmount(),
+                    row.getMerchant()
+            );
+
+            if (lookalike) {
+                transaction.markNeedsReview();
+            }
+
+            transactions.add(transaction);
         }
 
         financialTransactionRepository.saveAllAndFlush(transactions);
         evaluateAffectedBudgets(transactions);
+    }
+
+    private record LookalikeKey(
+            LocalDate transactionDate,
+            TransactionType transactionType,
+            BigDecimal amount,
+            String normalizedMerchant
+    ) {
+        static LookalikeKey from(ValidatedTransactionImportRow row) {
+            String merchant = row.getMerchant() == null
+                    ? ""
+                    : row.getMerchant().trim().toLowerCase(Locale.ROOT);
+            return new LookalikeKey(
+                    row.getTransactionDate(),
+                    row.getTransactionType(),
+                    row.getAmount().stripTrailingZeros(),
+                    merchant
+            );
+        }
     }
 
     private FinancialTransaction createTransaction(ValidatedTransactionImportRow row) {

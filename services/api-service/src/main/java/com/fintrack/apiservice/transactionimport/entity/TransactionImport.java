@@ -33,6 +33,9 @@ public class TransactionImport {
     @Column(name = "file_size_bytes", nullable = false, updatable = false)
     private Long fileSizeBytes;
 
+    @Column(name = "file_sha256", updatable = false, length = 64)
+    private String fileSha256;
+
     @Column(name = "source_object_key", nullable = false, updatable = false, unique = true, length = 1024)
     private String sourceObjectKey;
 
@@ -84,12 +87,22 @@ public class TransactionImport {
                                                  String contentType,
                                                  Long fileSizeBytes,
                                                  String sourceObjectKey) {
+        return createQueued(account, originalFileName, contentType, fileSizeBytes, null, sourceObjectKey);
+    }
+
+    public static TransactionImport createQueued(FinancialAccount account,
+                                                 String originalFileName,
+                                                 String contentType,
+                                                 Long fileSizeBytes,
+                                                 String fileSha256,
+                                                 String sourceObjectKey) {
         TransactionImport transactionImport = new TransactionImport();
 
         transactionImport.account = account;
         transactionImport.originalFileName = originalFileName;
         transactionImport.contentType = contentType;
         transactionImport.fileSizeBytes = fileSizeBytes;
+        transactionImport.fileSha256 = fileSha256;
         transactionImport.sourceObjectKey = sourceObjectKey;
         transactionImport.status = TransactionImportStatus.QUEUED;
         transactionImport.processedRows = 0L;

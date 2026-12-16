@@ -27,12 +27,12 @@ The hosted environment is a cost-conscious development deployment and may occasi
 ### Security and identity
 
 - Authenticate users through Spring Security.
-- Issue JWT access tokens for stateless request authentication.
-- Rotate, hash, expire, revoke, and persist refresh tokens.
-- Use database locking to protect concurrent refresh-token rotation.
-- Hash user passwords with BCrypt.
-- Enforce user and administrator authorization rules.
-- Apply Redis-backed rate limits to authentication, authenticated API requests, and import submissions.
+- Issue 15-minute JWT access tokens with `token_version` revocation and prompt role/deactivation enforcement.
+- Rotate, hash, expire, and track refresh-token families (reuse revokes the entire token family).
+- Support "Log out everywhere", password change, forgot/reset password (single-use hashed tokens), email verification (Mailpit in Compose, Amazon SES in AWS), per-account login throttling, and optional TOTP 2FA.
+- Hash user passwords with BCrypt (rejecting passwords over 72 UTF-8 bytes).
+- Enforce user, admin-bootstrap, and administrator authorization rules (with soft deactivation and PII erasure).
+- Apply Redis-backed rate limits (with bounded in-memory fallback when Redis is unavailable) to authentication, token refresh, recovery endpoints, authenticated API requests, and import submissions.
 - Restrict browser access through configurable CORS rules.
 - Store deployment secrets in AWS Secrets Manager and provide AWS access through IAM roles.
 
@@ -180,8 +180,9 @@ After startup:
 - API base URL: `http://localhost:8080` (the root path does not serve a public page)
 - Swagger UI: [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 - Readiness: [http://localhost:8080/actuator/health/readiness](http://localhost:8080/actuator/health/readiness)
+- Mailpit UI (verification & password-reset emails): [http://localhost:8025](http://localhost:8025)
 
-For detailed setup and troubleshooting, read [Local development](docs/getting-started/local-development.md).
+For detailed setup and troubleshooting, read [Local development](docs/getting-started/local-development.md) and [API reference](docs/API.md).
 
 ## Run the reference frontend
 
@@ -194,6 +195,15 @@ cd frontend
 cp .env.example .env.local
 npm install
 npm run dev
+```
+
+To run frontend verification:
+
+```bash
+cd frontend
+npm run lint
+npm test
+npm run build
 ```
 
 Set the following value in `frontend/.env.local` when using the local backend:

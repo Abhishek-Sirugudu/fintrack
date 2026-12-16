@@ -22,6 +22,19 @@ Configuration is distributed across these files:
 | `deployment/terraform/ecs.tf` | AWS ECS runtime configuration |
 | AWS Secrets Manager | Deployed database credentials and JWT signing secret |
 
+## Additional security, mail, metrics, and retention variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `FINTRACK_MAIL_PROVIDER` | `log` | Mail transport (`log`, `smtp` for Mailpit/SMTP, `ses` for Amazon SES) |
+| `FINTRACK_MAIL_FROM` | `no-reply@fintrack.local` | Sender address for verification and reset emails |
+| `FINTRACK_FRONTEND_BASE_URL` | `http://localhost:5173` | Base URL used in verification and reset links |
+| `FINTRACK_AUTH_REQUIRE_EMAIL_VERIFICATION` | `true` | Require verified email before login |
+| `FINTRACK_BOOTSTRAP_ADMIN_USERNAME` | _(unset)_ | Optional one-time initial admin username |
+| `FINTRACK_BOOTSTRAP_ADMIN_EMAIL` | _(unset)_ | Optional one-time initial admin email |
+| `FINTRACK_BOOTSTRAP_ADMIN_PASSWORD` | _(unset)_ | Optional one-time initial admin password |
+| `CLOUDWATCH_METRICS_ENABLED` | `false` (`true` in `deployment`) | Enables Micrometer CloudWatch2 exporter |
+
 Configuration that differs by machine or contains a secret must not be committed.
 
 ## Spring Boot profiles

@@ -34,20 +34,16 @@ The API service owns the synchronous HTTP boundary.
 
 Its responsibilities include:
 
-- registration, login, logout, and refresh-token rotation;
-- JWT authentication and authorization;
-- Redis-backed request rate limiting;
-- user and profile operations;
-- financial-account creation and updates;
-- manual transaction creation;
-- transaction filtering and pagination;
-- category overrides;
-- budget management;
-- notification queries and read-state updates;
-- spending and budget summaries;
-- CSV upload validation and import creation;
-- Flyway database migrations;
-- transactional outbox creation and relay.
+- registration, login, logout, logout-all, and refresh-token family rotation;
+- 15-minute JWT authentication, prompt session-state invalidation, TOTP 2FA, email verification, and password reset;
+- Redis-backed request rate limiting with bounded in-memory fallback;
+- user, admin-bootstrap, deactivation, and PII erasure operations;
+- financial-account creation, updates, closing, and reopening;
+- manual transaction creation (with `Idempotency-Key`), editing, soft deletion, and audit history;
+- per-user categories and merchant categorization rules;
+- budget management, outbox-triggered re-evaluation, and notification mark-all-read;
+- CSV upload validation, duplicate SHA-256 detection, import retry/undo, and DLQ admin redrive;
+- Flyway database migrations (`V1`–`V34`), scheduled bounded retention cleanup, and CloudWatch metrics export.
 
 Commands that must immediately preserve a database invariant are completed synchronously. Longer-running enrichment and import work is delegated to the worker through SQS.
 

@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface RefreshTokenRepository
         extends JpaRepository<RefreshToken, Long> {
@@ -32,4 +33,13 @@ public interface RefreshTokenRepository
           AND refreshToken.revokedAt IS NULL
         """)
     int revokeAllActiveByUserId(@Param("userId") Long userId, @Param("now") Instant now);
+
+    @Modifying
+    @Query("""
+        UPDATE RefreshToken refreshToken
+        SET refreshToken.revokedAt = :now
+        WHERE refreshToken.familyId = :familyId
+          AND refreshToken.revokedAt IS NULL
+        """)
+    int revokeFamily(@Param("familyId") UUID familyId, @Param("now") Instant now);
 }

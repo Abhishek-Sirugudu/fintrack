@@ -25,6 +25,10 @@ public class FintrackUserResponse {
 
     private boolean active;
 
+    private boolean emailVerified;
+
+    private boolean totpEnabled;
+
     public FintrackUserResponse(
             Long id,
             String username,
@@ -33,6 +37,18 @@ public class FintrackUserResponse {
             Role role,
             LocalDateTime createdAt
     ) {
-        this(id, username, email, currency, role, createdAt, true);
+        this(id, username, email, currency, role, createdAt, true, true, false);
+    }
+
+    public FintrackUserResponse(
+            Long id,
+            String username,
+            String email,
+            SupportedCurrency currency,
+            Role role,
+            LocalDateTime createdAt,
+            boolean active
+    ) {
+        this(id, username, email, currency, role, createdAt, active, true, false);
     }
 }

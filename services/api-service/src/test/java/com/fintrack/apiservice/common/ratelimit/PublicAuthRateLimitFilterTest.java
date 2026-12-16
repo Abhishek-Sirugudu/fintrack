@@ -142,21 +142,42 @@ class PublicAuthRateLimitFilterTest {
     }
 
     @Test
-    void redisFailureAllowsRequestToContinue() throws Exception {
-        MockHttpServletRequest request = request("POST", "/api/v1/auth/login", "203.0.113.10");
-        MockHttpServletResponse response = new MockHttpServletResponse();
-
+    void redisFailureFallsBackToInMemoryRateLimiterAndEnforcesLimit() throws Exception {
         when(rateLimiter.evaluate(
                 "fintrack:rate-limit:login:203.0.113.10",
                 LOGIN_LIMIT,
                 LOGIN_WINDOW
         )).thenThrow(new DataAccessResourceFailureException("Redis unavailable"));
 
+        for (int i = 0; i < LOGIN_LIMIT; i++) {
+            MockHttpServletRequest request = request("POST", "/api/v1/auth/login", "203.0.113.10");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            filter.doFilter(request, response, filterChain);
+            assertThat(response.getStatus()).isEqualTo(200);
+            assertThat(response.getHeader("X-RateLimit-Limit")).isEqualTo("10");
+        }
+
+        MockHttpServletRequest blockedRequest = request("POST", "/api/v1/auth/login", "203.0.113.10");
+        MockHttpServletResponse blockedResponse = new MockHttpServletResponse();
+        filter.doFilter(blockedRequest, blockedResponse, filterChain);
+        assertThat(blockedResponse.getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void refreshRequestIsRateLimited() throws Exception {
+        MockHttpServletRequest request = request("POST", "/api/v1/auth/refresh", "198.51.100.25");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(rateLimiter.evaluate(
+                "fintrack:rate-limit:refresh:198.51.100.25",
+                30,
+                Duration.ofMinutes(1)
+        )).thenReturn(new RateLimitDecision(true, 1, 29, 60));
+
         filter.doFilter(request, response, filterChain);
 
         verify(filterChain).doFilter(request, response);
-        assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(response.getHeader("X-RateLimit-Limit")).isNull();
+        assertThat(response.getHeader("X-RateLimit-Limit")).isEqualTo("30");
     }
 
     private MockHttpServletRequest request(String method, String path, String remoteAddress) {

@@ -3,6 +3,17 @@ export type SupportedCurrency = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD'
 export interface LoginRequest {
   username: string
   password: string
+  totpCode?: string
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
+}
+
+export interface TotpSetupResponse {
+  secret: string
+  otpauthUri: string
 }
 
 export interface RegisterRequest {
@@ -31,6 +42,8 @@ export interface UserProfile {
   currency: SupportedCurrency
   role: 'USER' | 'ADMIN'
   createdAt: string
+  emailVerified?: boolean
+  totpEnabled?: boolean
 }
 
 export interface ErrorResponse {

@@ -18,10 +18,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -272,6 +274,24 @@ class RefreshTokenServiceTest {
         refreshTokenService.revokeRefreshToken(rawToken);
 
         verify(refreshTokenRepository).findByTokenHashForUpdate(tokenHash);
+    }
+
+    @Test
+    void reuseOfRevokedRefreshTokenRevokesEntireFamily() {
+        UUID familyId = UUID.randomUUID();
+        RefreshToken revokedToken = new RefreshToken();
+        revokedToken.setUser(createUser());
+        revokedToken.setFamilyId(familyId);
+        revokedToken.setRevokedAt(Instant.now().minusSeconds(60));
+        revokedToken.setExpiresAt(Instant.now().plusSeconds(3600));
+
+        when(refreshTokenRepository.findByTokenHashForUpdate(any())).thenReturn(Optional.of(revokedToken));
+
+        assertThatThrownBy(() -> refreshTokenService.rotateRefreshToken("reused-token"))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+
+        verify(refreshTokenRepository).revokeFamily(eq(familyId), any(Instant.class));
+        verify(refreshTokenRepository).flush();
     }
 
     private FintrackUser createUser() {

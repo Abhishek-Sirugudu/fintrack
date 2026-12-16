@@ -16,6 +16,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.UUID;
 
 @Service
 public class RefreshTokenService {
@@ -44,6 +45,7 @@ public class RefreshTokenService {
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
         refreshToken.setTokenHash(tokenHash);
+        refreshToken.setFamilyId(UUID.randomUUID());
         refreshToken.setExpiresAt(expiresAt);
 
         refreshTokenRepository.save(refreshToken);
@@ -74,7 +76,7 @@ public class RefreshTokenService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public RefreshTokenRotationResult rotateRefreshToken(String rawToken) {
         String tokenHash = hashToken(rawToken);
 
@@ -83,8 +85,15 @@ public class RefreshTokenService {
 
         Instant now = Instant.now();
 
-        if (existingToken.getRevokedAt() != null
-                || !existingToken.getExpiresAt().isAfter(now)
+        if (existingToken.getRevokedAt() != null) {
+            if (existingToken.getFamilyId() != null) {
+                refreshTokenRepository.revokeFamily(existingToken.getFamilyId(), now);
+                refreshTokenRepository.flush();
+            }
+            throw new InvalidRefreshTokenException();
+        }
+
+        if (!existingToken.getExpiresAt().isAfter(now)
                 || !existingToken.getUser().isActive()
                 || existingToken.getUser().getErasedAt() != null) {
             throw new InvalidRefreshTokenException();
@@ -98,7 +107,7 @@ public class RefreshTokenService {
         RefreshToken replacementToken = new RefreshToken();
         replacementToken.setUser(existingToken.getUser());
         replacementToken.setTokenHash(newTokenHash);
-
+        replacementToken.setFamilyId(existingToken.getFamilyId());
         replacementToken.setExpiresAt(existingToken.getExpiresAt());
 
         refreshTokenRepository.save(replacementToken);
@@ -107,9 +116,15 @@ public class RefreshTokenService {
                 existingToken.getUser().getId(),
                 existingToken.getUser().getUsername(),
                 existingToken.getUser().getRole(),
+                existingToken.getUser().getTokenVersion(),
                 newRawToken,
                 replacementToken.getExpiresAt()
         );
+    }
+
+    @Transactional
+    public void revokeAllForUser(Long userId) {
+        refreshTokenRepository.revokeAllActiveByUserId(userId, Instant.now());
     }
 
     @Transactional

@@ -1,6 +1,7 @@
 package com.fintrack.apiservice.common.exception;
 
 import com.fintrack.apiservice.account.exception.*;
+import com.fintrack.apiservice.auth.exception.*;
 import com.fintrack.apiservice.auth.refresh.exception.InvalidRefreshTokenException;
 import com.fintrack.apiservice.budget.exception.BudgetAlreadyExistsException;
 import com.fintrack.apiservice.budget.exception.BudgetNotFoundException;
@@ -136,6 +137,46 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+    }
+
+    @ExceptionHandler(AccountLockedException.class)
+    public ResponseEntity<ErrorResponse> handleAccountLocked(AccountLockedException exception) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.TOO_MANY_REQUESTS.value(),
+                exception.getMessage(),
+                Map.of()
+        );
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(response);
+    }
+
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ErrorResponse> handleEmailNotVerified(EmailNotVerifiedException exception) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                exception.getMessage(),
+                Map.of()
+        );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+    }
+
+    @ExceptionHandler(InvalidTotpCodeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidTotpCode(InvalidTotpCodeException exception) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.UNAUTHORIZED.value(),
+                exception.getMessage(),
+                Map.of()
+        );
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+    }
+
+    @ExceptionHandler({InvalidSecurityTokenException.class, InvalidCurrentPasswordException.class})
+    public ResponseEntity<ErrorResponse> handleBadAuthRequest(RuntimeException exception) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                exception.getMessage(),
+                Map.of()
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
     @ExceptionHandler(AccountNameAlreadyExistsException.class)

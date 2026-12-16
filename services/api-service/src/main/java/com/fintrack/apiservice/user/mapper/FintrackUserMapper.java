@@ -30,7 +30,9 @@ public class FintrackUserMapper {
                 user.getCurrency(),
                 user.getRole(),
                 user.getCreatedAt(),
-                user.isActive()
+                user.isActive(),
+                user.isEmailVerified(),
+                user.isTotpEnabled()
         );
     }
 }

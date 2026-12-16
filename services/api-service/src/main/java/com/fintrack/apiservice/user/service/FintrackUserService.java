@@ -2,6 +2,7 @@ package com.fintrack.apiservice.user.service;
 
 import com.fintrack.apiservice.auth.dto.FintrackUserProfileUpdateRequest;
 import com.fintrack.apiservice.auth.refresh.repository.RefreshTokenRepository;
+import com.fintrack.apiservice.auth.security.UserSessionStateService;
 import com.fintrack.apiservice.user.exception.EmailAlreadyExistsException;
 import com.fintrack.apiservice.user.exception.FintrackUserNotFoundException;
 import com.fintrack.apiservice.user.entity.FintrackUser;
@@ -25,15 +26,18 @@ public class FintrackUserService {
     private final FintrackUserRepository repository;
     private final FintrackUserMapper mapper;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final UserSessionStateService userSessionStateService;
 
     public FintrackUserService(
             FintrackUserRepository repository,
             FintrackUserMapper mapper,
-            RefreshTokenRepository refreshTokenRepository
+            RefreshTokenRepository refreshTokenRepository,
+            UserSessionStateService userSessionStateService
     ) {
         this.repository = repository;
         this.mapper = mapper;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.userSessionStateService = userSessionStateService;
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -86,6 +90,11 @@ public class FintrackUserService {
 
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
+        if (request.getRole() != null && request.getRole() != user.getRole()) {
+            user.setRole(request.getRole());
+            user.incrementTokenVersion();
+        }
+        userSessionStateService.evict(id);
 
         return mapper.toResponse(user);
     }
@@ -124,6 +133,7 @@ public class FintrackUserService {
         Instant now = Instant.now();
         user.deactivate(now);
         refreshTokenRepository.revokeAllActiveByUserId(id, now);
+        userSessionStateService.evict(id);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -135,6 +145,7 @@ public class FintrackUserService {
         Instant now = Instant.now();
         refreshTokenRepository.revokeAllActiveByUserId(id, now);
         user.erase(now);
+        userSessionStateService.evict(id);
 
         return mapper.toResponse(user);
     }

@@ -51,6 +51,18 @@ public class FintrackUser {
     @Column(name = "erased_at")
     private Instant erasedAt;
 
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = true;
+
+    @Column(name = "totp_secret", length = 64)
+    private String totpSecret;
+
+    @Column(name = "totp_enabled", nullable = false)
+    private boolean totpEnabled = false;
+
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
@@ -61,6 +73,11 @@ public class FintrackUser {
         if (this.deactivatedAt == null) {
             this.deactivatedAt = now;
         }
+        this.tokenVersion++;
+    }
+
+    public void incrementTokenVersion() {
+        this.tokenVersion++;
     }
 
     public void erase(Instant now) {

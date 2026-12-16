@@ -18,6 +18,7 @@ function LoginPage() {
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [totpCode, setTotpCode] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -27,7 +28,11 @@ function LoginPage() {
     setSubmitting(true)
 
     try {
-      await login({ username, password })
+      await login({
+        username,
+        password,
+        totpCode: totpCode.trim() ? totpCode.trim() : undefined,
+      })
       navigate(locationState?.from ?? '/', { replace: true })
     } catch (error) {
       setErrorMessage(
@@ -91,6 +96,22 @@ function LoginPage() {
           </span>
         </label>
 
+        <label className="form-field">
+          <span>Authenticator code (if 2FA enabled)</span>
+          <span className="form-control">
+            <LockKeyhole size={18} />
+            <input
+              type="text"
+              name="totpCode"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="6-digit code (optional)"
+              value={totpCode}
+              onChange={(event) => setTotpCode(event.target.value)}
+            />
+          </span>
+        </label>
+
         <button
           className="button button--primary auth-submit"
           type="submit"
@@ -100,6 +121,10 @@ function LoginPage() {
           {!submitting && <ArrowRight size={18} />}
         </button>
       </form>
+
+      <p className="auth-card__switch">
+        <Link to="/forgot-password">Forgot your password?</Link>
+      </p>
 
       <p className="auth-card__switch">
         Don’t have an account? <Link to="/register">Create one</Link>

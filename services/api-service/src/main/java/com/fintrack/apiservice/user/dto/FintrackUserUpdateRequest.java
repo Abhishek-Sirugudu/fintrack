@@ -1,5 +1,6 @@
 package com.fintrack.apiservice.user.dto;
 
+import com.fintrack.apiservice.user.entity.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -16,5 +17,7 @@ public class FintrackUserUpdateRequest {
     @Email(message = "Email must be valid")
     @Size(max = 255, message = "Email must not exceed 255 characters")
     private String email;
+
+    private Role role;
 
 }

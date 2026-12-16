@@ -23,7 +23,11 @@ public class RateLimitConfiguration {
                 properties.getLoginLimit(),
                 properties.getLoginWindow(),
                 properties.getRegistrationLimit(),
-                properties.getRegistrationWindow()
+                properties.getRegistrationWindow(),
+                properties.getRefreshLimit(),
+                properties.getRefreshWindow(),
+                properties.getPasswordResetLimit(),
+                properties.getPasswordResetWindow()
         );
 
         FilterRegistrationBean<PublicAuthRateLimitFilter> registration = new FilterRegistrationBean<>(filter);

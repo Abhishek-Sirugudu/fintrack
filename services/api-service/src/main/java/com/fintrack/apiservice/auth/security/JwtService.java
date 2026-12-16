@@ -55,6 +55,10 @@ public class JwtService {
     }
 
     public String generateToken(Long userId, String username, Role role) {
+        return generateToken(userId, username, role, 0);
+    }
+
+    public String generateToken(Long userId, String username, Role role, int tokenVersion) {
         Date issuedAt = new Date();
         Date expiresAt = new Date(issuedAt.getTime() + expiration);
 
@@ -62,6 +66,7 @@ public class JwtService {
                 .subject(username)
                 .claim("userId", userId)
                 .claim("role", role.name())
+                .claim("tokenVersion", tokenVersion)
                 .issuedAt(issuedAt)
                 .expiration(expiresAt)
                 .signWith(key)
@@ -88,8 +93,10 @@ public class JwtService {
         String username = claims.getSubject();
 
         Role role = Role.valueOf(claims.get("role", String.class));
+        Number tokenVersionValue = claims.get("tokenVersion", Number.class);
+        int tokenVersion = tokenVersionValue != null ? tokenVersionValue.intValue() : 0;
 
-        return new AuthenticatedUserPrincipal(userIdValue.longValue(), username, role);
+        return new AuthenticatedUserPrincipal(userIdValue.longValue(), username, role, tokenVersion);
     }
 
 }

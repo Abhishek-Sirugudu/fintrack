@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
+import org.springframework.lang.Nullable;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
@@ -21,9 +22,19 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    @Nullable
+    private final UserSessionStateService userSessionStateService;
 
     public JwtAuthenticationFilter(JwtService jwtService) {
+        this(jwtService, null);
+    }
+
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            @Nullable UserSessionStateService userSessionStateService
+    ) {
         this.jwtService = jwtService;
+        this.userSessionStateService = userSessionStateService;
     }
 
     @Override
@@ -41,12 +52,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = authorizationHeader.substring(7);
 
         try {
-            //verify token and return username
-            String username = jwtService.extractUsername(token);
-
+            jwtService.extractUsername(token);
 
             if (SecurityContextHolder.getContext().getAuthentication() == null) {
                 AuthenticatedUserPrincipal principal = jwtService.extractPrincipal(token);
+
+                if (userSessionStateService != null
+                        && !userSessionStateService.isSessionActiveAndCurrent(principal)) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
 
                 SimpleGrantedAuthority authority =
                         new SimpleGrantedAuthority(
@@ -71,6 +86,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SecurityContextHolder.setContext(context);
             }
         } catch (JwtException | IllegalArgumentException | UsernameNotFoundException exception) {
+            SecurityContextHolder.clearContext();
         }
 
         filterChain.doFilter(request, response);

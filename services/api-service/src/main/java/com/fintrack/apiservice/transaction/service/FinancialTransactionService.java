@@ -360,4 +360,21 @@ public class FinancialTransactionService {
 
         return transactionMapper.toResponse(transaction);
     }
+
+    @Transactional
+    public FinancialTransactionResponse retryTransaction(Long userId, Long transactionId) {
+        FinancialTransaction transaction = transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(transactionId, userId)
+                .orElseThrow(FinancialTransactionNotFoundException::new);
+
+        transaction.retryProcessing();
+        transactionRepository.flush();
+
+        outboxEventWriter.writeTransactionProcessingRequested(
+                transactionId,
+                userId,
+                TransactionProcessingReason.CREATED
+        );
+
+        return transactionMapper.toResponse(transaction);
+    }
 }

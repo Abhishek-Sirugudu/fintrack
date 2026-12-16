@@ -61,6 +61,9 @@ public class FinancialTransaction {
     @Column(name = "needs_review", nullable = false)
     private boolean needsReview;
 
+    @Column(name = "failure_reason", length = 1000)
+    private String failureReason;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
@@ -124,6 +127,15 @@ public class FinancialTransaction {
     public void markFailed() {
         this.processingStatus =
                 ProcessingStatus.FAILED;
+    }
+
+    public void retryProcessing() {
+        if (this.processingStatus != ProcessingStatus.FAILED) {
+            throw new IllegalStateException("Only failed transactions can be retried");
+        }
+
+        this.processingStatus = ProcessingStatus.PENDING;
+        this.failureReason = null;
     }
 
     public boolean isDeleted() {

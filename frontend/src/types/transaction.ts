@@ -24,6 +24,7 @@ export interface FinancialTransaction {
   source: TransactionSource
   manualCategoryOverride: boolean
   needsReview?: boolean
+  failureReason?: string | null
   version: number
   createdAt: string
   updatedAt: string

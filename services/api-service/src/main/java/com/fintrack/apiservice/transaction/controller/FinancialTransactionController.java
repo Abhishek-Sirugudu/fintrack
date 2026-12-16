@@ -101,4 +101,12 @@ public class FinancialTransactionController {
 
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/{transactionId}/retry")
+    @Operation(summary = "Retry failed transaction processing", description = "Requeues a failed transaction for automatic categorization and budget evaluation")
+    public ResponseEntity<FinancialTransactionResponse> retryTransaction(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable Long transactionId) {
+        return ResponseEntity.accepted().body(transactionService.retryTransaction(principal.getUserId(), transactionId));
+    }
 }

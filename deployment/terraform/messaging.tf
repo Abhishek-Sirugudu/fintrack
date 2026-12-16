@@ -2,7 +2,12 @@ resource "aws_sqs_queue" "transaction_processing_dlq" {
   name = "${local.resource_prefix}-transaction-processing-dlq"
 
   message_retention_seconds = 1209600
+  receive_wait_time_seconds = 20
   sqs_managed_sse_enabled   = true
+
+  redrive_allow_policy = jsonencode({
+    redrivePermission = "allowAll"
+  })
 
   tags = {
     Name = "${local.resource_prefix}-transaction-processing-dlq"
@@ -31,7 +36,12 @@ resource "aws_sqs_queue" "import_jobs_dlq" {
   name = "${local.resource_prefix}-import-jobs-dlq"
 
   message_retention_seconds = 1209600
+  receive_wait_time_seconds = 20
   sqs_managed_sse_enabled   = true
+
+  redrive_allow_policy = jsonencode({
+    redrivePermission = "allowAll"
+  })
 
   tags = {
     Name = "${local.resource_prefix}-import-jobs-dlq"

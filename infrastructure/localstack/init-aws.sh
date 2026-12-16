@@ -32,6 +32,20 @@ configure_main_queue() {
         --query QueueUrl \
         --output text)
 
+    main_arn=$(awslocal sqs get-queue-attributes \
+        --queue-url "$main_url" \
+        --attribute-names QueueArn \
+        --query Attributes.QueueArn \
+        --output text)
+
+    dlq_attributes=$(printf \
+        '{"ReceiveMessageWaitTimeSeconds":"20","RedriveAllowPolicy":"{\\"redrivePermission\\":\\"byQueue\\",\\"sourceQueueArns\\":[\\"%s\\"]}"}' \
+        "$main_arn")
+
+    awslocal sqs set-queue-attributes \
+        --queue-url "$dlq_url" \
+        --attributes "$dlq_attributes"
+
     attributes=$(printf \
         '{"VisibilityTimeout":"30","ReceiveMessageWaitTimeSeconds":"20","RedrivePolicy":"{\\"deadLetterTargetArn\\":\\"%s\\",\\"maxReceiveCount\\":\\"3\\"}"}' \
         "$dlq_arn")

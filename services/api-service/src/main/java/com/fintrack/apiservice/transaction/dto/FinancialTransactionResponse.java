@@ -42,6 +42,8 @@ public class FinancialTransactionResponse {
 
     private final boolean needsReview;
 
+    private final String failureReason;
+
     private final Long version;
 
     private final Instant createdAt;
@@ -68,7 +70,31 @@ public class FinancialTransactionResponse {
     ) {
         this(id, accountId, accountName, categoryId, categoryName, transactionType, amount,
                 merchant, description, transactionDate, processingStatus, source,
-                manualCategoryOverride, false, version, createdAt, updatedAt);
+                manualCategoryOverride, false, null, version, createdAt, updatedAt);
+    }
+
+    public FinancialTransactionResponse(
+            Long id,
+            Long accountId,
+            String accountName,
+            Long categoryId,
+            String categoryName,
+            TransactionType transactionType,
+            BigDecimal amount,
+            String merchant,
+            String description,
+            LocalDate transactionDate,
+            ProcessingStatus processingStatus,
+            TransactionSource source,
+            boolean manualCategoryOverride,
+            boolean needsReview,
+            Long version,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, accountId, accountName, categoryId, categoryName, transactionType, amount,
+                merchant, description, transactionDate, processingStatus, source,
+                manualCategoryOverride, needsReview, null, version, createdAt, updatedAt);
     }
 
     @JsonCreator
@@ -87,6 +113,7 @@ public class FinancialTransactionResponse {
             @JsonProperty("source") TransactionSource source,
             @JsonProperty("manualCategoryOverride") boolean manualCategoryOverride,
             @JsonProperty("needsReview") boolean needsReview,
+            @JsonProperty("failureReason") String failureReason,
             @JsonProperty("version") Long version,
             @JsonProperty("createdAt") Instant createdAt,
             @JsonProperty("updatedAt") Instant updatedAt
@@ -105,6 +132,7 @@ public class FinancialTransactionResponse {
         this.source = source;
         this.manualCategoryOverride = manualCategoryOverride;
         this.needsReview = needsReview;
+        this.failureReason = failureReason;
         this.version = version;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;

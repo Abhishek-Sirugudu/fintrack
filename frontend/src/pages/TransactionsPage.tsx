@@ -419,6 +419,24 @@ function TransactionsPage() {
     }
   }
 
+  async function handleRetryTransaction(transaction: FinancialTransaction) {
+    setSubmitting(true)
+    setDetailsMessage(null)
+
+    try {
+      const retried = await transactionApi.retryTransaction(transaction.id)
+      setSelectedTransaction(retried)
+      setDetailsMessage('Transaction processing has been queued for retry.')
+      refreshTransactions()
+    } catch (error) {
+      setDetailsMessage(
+        getErrorMessage(error, 'The transaction could not be retried.'),
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function openTransactionDetails(transactionId: number) {
     setSelectedTransaction(null)
     setSelectedCategoryId('')
@@ -1179,6 +1197,18 @@ function TransactionsPage() {
                     </label>
 
                     <footer className="transaction-dialog__actions">
+                      {selectedTransaction.processingStatus === 'FAILED' && (
+                        <button
+                          className="button button--secondary"
+                          disabled={submitting}
+                          onClick={() =>
+                            void handleRetryTransaction(selectedTransaction)
+                          }
+                          type="button"
+                        >
+                          Retry processing
+                        </button>
+                      )}
                       <button
                         className="button button--secondary"
                         disabled={submitting}

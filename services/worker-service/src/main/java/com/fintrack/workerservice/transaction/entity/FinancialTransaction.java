@@ -72,6 +72,9 @@ public class FinancialTransaction {
     @Column(name = "needs_review", nullable = false)
     private boolean needsReview;
 
+    @Column(name = "failure_reason", length = 1000)
+    private String failureReason;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
@@ -122,10 +125,21 @@ public class FinancialTransaction {
 
     public void markProcessed() {
         processingStatus = ProcessingStatus.PROCESSED;
+        failureReason = null;
     }
 
     public void markFailed() {
+        markFailed("Transaction processing failed");
+    }
+
+    public void markFailed(String reason) {
         processingStatus = ProcessingStatus.FAILED;
+        if (reason == null || reason.isBlank()) {
+            failureReason = "Transaction processing failed";
+        } else {
+            String trimmed = reason.trim();
+            failureReason = trimmed.length() > 1000 ? trimmed.substring(0, 1000) : trimmed;
+        }
     }
 
     public boolean isDeleted() {

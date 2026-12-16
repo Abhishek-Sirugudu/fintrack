@@ -69,7 +69,25 @@ data "aws_iam_policy_document" "api_task" {
 
     resources = [
       aws_sqs_queue.transaction_processing.arn,
-      aws_sqs_queue.import_jobs.arn
+      aws_sqs_queue.import_jobs.arn,
+      aws_sqs_queue.transaction_processing_dlq.arn,
+      aws_sqs_queue.import_jobs_dlq.arn
+    ]
+  }
+
+  statement {
+    sid = "RedriveDeadLetterQueues"
+
+    actions = [
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:GetQueueUrl",
+      "sqs:ReceiveMessage"
+    ]
+
+    resources = [
+      aws_sqs_queue.transaction_processing_dlq.arn,
+      aws_sqs_queue.import_jobs_dlq.arn
     ]
   }
 
@@ -120,7 +138,25 @@ data "aws_iam_policy_document" "worker_task" {
 
     resources = [
       aws_sqs_queue.transaction_processing.arn,
-      aws_sqs_queue.import_jobs.arn
+      aws_sqs_queue.import_jobs.arn,
+      aws_sqs_queue.transaction_processing_dlq.arn,
+      aws_sqs_queue.import_jobs_dlq.arn
+    ]
+  }
+
+  statement {
+    sid = "RedriveDeadLetterQueues"
+
+    actions = [
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:GetQueueUrl",
+      "sqs:ReceiveMessage"
+    ]
+
+    resources = [
+      aws_sqs_queue.transaction_processing_dlq.arn,
+      aws_sqs_queue.import_jobs_dlq.arn
     ]
   }
 

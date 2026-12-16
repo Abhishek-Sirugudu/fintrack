@@ -69,6 +69,15 @@ export const transactionApi = {
     )
   },
 
+  retryTransaction(transactionId: number) {
+    return apiRequest<FinancialTransaction>(
+      `/api/v1/transactions/${transactionId}/retry`,
+      {
+        method: 'POST',
+      },
+    )
+  },
+
   overrideCategory(
     transactionId: number,
     categoryId: number,

@@ -81,11 +81,13 @@ public class TransactionImportItemProcessor implements ItemProcessor<Transaction
     private TransactionType parseTransactionType(String value, int rowNumber) {
         String normalizedValue = requireText(value, "transaction type is required", rowNumber).toUpperCase(Locale.ROOT);
 
-        try {
-            return TransactionType.valueOf(normalizedValue);
-        } catch (IllegalArgumentException exception) {
-            throw validationException(rowNumber, "transaction type must be INCOME or EXPENSE");
+        if ("INCOME".equals(normalizedValue)) {
+            return TransactionType.INCOME;
         }
+        if ("EXPENSE".equals(normalizedValue)) {
+            return TransactionType.EXPENSE;
+        }
+        throw validationException(rowNumber, "transaction type must be INCOME or EXPENSE");
     }
 
     private BigDecimal parseAmount(String value, int rowNumber) {

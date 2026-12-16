@@ -35,7 +35,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Lint
         run: npm run lint
@@ -50,12 +50,15 @@ jobs:
     name: Playwright E2E against Docker Compose
     runs-on: ubuntu-latest
     needs: frontend-unit
-    if: ${{ secrets.LOCALSTACK_AUTH_TOKEN != '' }}
+    env:
+      LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
     steps:
       - name: Checkout repository
+        if: ${{ env.LOCALSTACK_AUTH_TOKEN != '' }}
         uses: actions/checkout@v4
 
       - name: Setup Node.js
+        if: ${{ env.LOCALSTACK_AUTH_TOKEN != '' }}
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -63,12 +66,12 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install Playwright browsers
+        if: ${{ env.LOCALSTACK_AUTH_TOKEN != '' }}
         working-directory: frontend
-        run: npm ci && npx playwright install --with-deps chromium
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
 
       - name: Start FinTrack stack
-        env:
-          LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
+        if: ${{ env.LOCALSTACK_AUTH_TOKEN != '' }}
         run: |
           docker compose -f infrastructure/docker-compose.yml up -d --build
           for i in $(seq 1 30); do
@@ -79,6 +82,7 @@ jobs:
           done
 
       - name: Start frontend dev server and run Playwright
+        if: ${{ env.LOCALSTACK_AUTH_TOKEN != '' }}
         working-directory: frontend
         env:
           VITE_API_PROXY_TARGET: http://localhost:8080
@@ -93,5 +97,5 @@ jobs:
           npm run test:e2e
 
       - name: Tear down FinTrack stack
-        if: always()
+        if: always() && env.LOCALSTACK_AUTH_TOKEN != ''
         run: docker compose -f infrastructure/docker-compose.yml down -v

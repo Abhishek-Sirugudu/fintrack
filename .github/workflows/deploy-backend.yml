@@ -105,7 +105,7 @@ jobs:
       - name: Run complete Maven verification
         env:
           LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
-        run: ./mvnw -B verify
+        run: chmod +x mvnw && ./mvnw -B verify
 
       - name: Run Maven vulnerability scan
         uses: aquasecurity/trivy-action@0.35.0

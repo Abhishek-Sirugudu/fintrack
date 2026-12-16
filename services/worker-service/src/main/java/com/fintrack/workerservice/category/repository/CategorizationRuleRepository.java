@@ -8,4 +8,8 @@ import java.util.List;
 public interface CategorizationRuleRepository extends JpaRepository<CategorizationRule, Long> {
 
     List<CategorizationRule> findAllByActiveTrueOrderByPriorityAscIdAsc();
+
+    List<CategorizationRule> findAllByUserIdIsNullAndActiveTrueOrderByPriorityAscIdAsc();
+
+    List<CategorizationRule> findAllByUserIdAndActiveTrueOrderByPriorityAscIdAsc(Long userId);
 }

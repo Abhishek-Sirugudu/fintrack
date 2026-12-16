@@ -87,7 +87,7 @@ public class TransactionProcessingRequestEventProcessor {
                 ));
 
         if (!transaction.isManualCategoryOverride()) {
-            Long categoryId = categorizationService.categorizeMerchant(transaction.getMerchant());
+            Long categoryId = categorizationService.categorizeMerchant(transaction.getMerchant(), event.getUserId());
             transaction.assignAutomaticCategory(categoryId);
         }
 

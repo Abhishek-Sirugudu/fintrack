@@ -7,6 +7,7 @@ import com.fintrack.workerservice.category.util.MerchantNormalizer;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 @Service
 public class CategorizationService {
@@ -19,6 +20,10 @@ public class CategorizationService {
 
     public Long categorizeMerchant(String merchant) {
         return categorizeMerchant(merchant, categorizationRuleCache.getSnapshot());
+    }
+
+    public Long categorizeMerchant(String merchant, Long userId) {
+        return categorizeMerchant(merchant, categorizationRuleCache.getSnapshot(userId));
     }
 
     public Long categorizeMerchant(String merchant, CategorizationRuleCacheSnapshot snapshot) {
@@ -40,7 +45,11 @@ public class CategorizationService {
         }
 
         String normalizedPattern = rule.getNormalizedMerchantPattern();
+        if (normalizedPattern.isBlank()) {
+            return false;
+        }
 
-        return !normalizedPattern.isBlank() && normalizedMerchant.contains(normalizedPattern);
+        Pattern wholeWordPattern = Pattern.compile("(?<![A-Z0-9])" + Pattern.quote(normalizedPattern) + "(?![A-Z0-9])");
+        return wholeWordPattern.matcher(normalizedMerchant).find();
     }
 }

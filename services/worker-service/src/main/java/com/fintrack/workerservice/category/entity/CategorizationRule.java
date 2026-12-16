@@ -30,6 +30,9 @@ public class CategorizationRule {
     @Column(name = "category_id", nullable = false)
     private Long categoryId;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @Column(name = "priority", nullable = false)
     private int priority;
 

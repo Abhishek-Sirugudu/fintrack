@@ -343,6 +343,7 @@ public class FinancialTransactionService {
         }
 
         Category category = categoryRepository.findById(request.getCategoryId())
+                .filter(found -> found.getUserId() == null || found.getUserId().equals(userId))
                 .orElseThrow(CategoryNotFoundException::new);
 
         ProcessingStatus processingStatus = transaction.getProcessingStatus();

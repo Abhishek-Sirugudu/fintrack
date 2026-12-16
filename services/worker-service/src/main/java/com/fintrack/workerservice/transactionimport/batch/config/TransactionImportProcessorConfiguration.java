@@ -5,6 +5,7 @@ import com.fintrack.workerservice.category.cache.model.CategorizationRuleCacheSn
 import com.fintrack.workerservice.category.service.CategorizationService;
 import com.fintrack.workerservice.transactionimport.batch.processor.TransactionImportItemProcessor;
 import org.springframework.batch.core.configuration.annotation.StepScope;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -22,8 +23,11 @@ public class TransactionImportProcessorConfiguration {
 
     @Bean
     @StepScope
-    public TransactionImportItemProcessor transactionImportItemProcessor() {
-        CategorizationRuleCacheSnapshot snapshot = categorizationRuleCache.getSnapshot();
+    public TransactionImportItemProcessor transactionImportItemProcessor(
+            @Value("#{jobParameters['userId']}") Long userId) {
+        CategorizationRuleCacheSnapshot snapshot = userId != null
+                ? categorizationRuleCache.getSnapshot(userId)
+                : categorizationRuleCache.getSnapshot();
 
         return new TransactionImportItemProcessor(categorizationService, snapshot);
     }

@@ -5,6 +5,8 @@ import com.fintrack.apiservice.auth.refresh.exception.InvalidRefreshTokenExcepti
 import com.fintrack.apiservice.budget.exception.BudgetAlreadyExistsException;
 import com.fintrack.apiservice.budget.exception.BudgetNotFoundException;
 import com.fintrack.apiservice.budget.exception.BudgetVersionConflictException;
+import com.fintrack.apiservice.category.exception.CategorizationRuleNotFoundException;
+import com.fintrack.apiservice.category.exception.CategoryConflictException;
 import com.fintrack.apiservice.category.exception.CategoryNotFoundException;
 import com.fintrack.apiservice.common.dto.ErrorResponse;
 import com.fintrack.apiservice.notification.exception.NotificationNotFoundException;
@@ -266,6 +268,28 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NotificationNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotificationNotFound(NotificationNotFoundException exception) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                exception.getMessage(),
+                Map.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+    @ExceptionHandler(CategoryConflictException.class)
+    public ResponseEntity<ErrorResponse> handleCategoryConflict(CategoryConflictException exception) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                exception.getMessage(),
+                Map.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(CategorizationRuleNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCategorizationRuleNotFound(CategorizationRuleNotFoundException exception) {
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.NOT_FOUND.value(),
                 exception.getMessage(),

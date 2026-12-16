@@ -22,6 +22,9 @@ public class CategorizationRule {
     @Column(name = "merchant_pattern", nullable = false, length = 100)
     private String merchantPattern;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
@@ -39,4 +42,14 @@ public class CategorizationRule {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    public static CategorizationRule createForUser(Long userId, String merchantPattern, Category category, int priority) {
+        CategorizationRule rule = new CategorizationRule();
+        rule.userId = userId;
+        rule.merchantPattern = merchantPattern;
+        rule.category = category;
+        rule.priority = priority;
+        rule.active = true;
+        return rule;
+    }
 }

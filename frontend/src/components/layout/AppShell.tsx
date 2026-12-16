@@ -10,6 +10,7 @@ import {
   Menu,
   PiggyBank,
   ReceiptText,
+  Tags,
   UserRoundCog,
   X,
 } from 'lucide-react'
@@ -30,6 +31,7 @@ const navigationItems: NavigationItem[] = [
   { label: 'Accounts', path: '/accounts', icon: Landmark },
   { label: 'Transactions', path: '/transactions', icon: ReceiptText },
   { label: 'Budgets', path: '/budgets', icon: PiggyBank },
+  { label: 'Categories', path: '/categories', icon: Tags },
   { label: 'Imports', path: '/imports', icon: FileUp },
   { label: 'Notifications', path: '/notifications', icon: Bell },
   { label: 'Profile', path: '/profile', icon: UserRoundCog },

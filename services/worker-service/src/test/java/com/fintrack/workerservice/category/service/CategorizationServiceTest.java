@@ -124,4 +124,23 @@ class CategorizationServiceTest {
 
         assertThat(result).isEqualTo(9L);
     }
+
+    @Test
+    void categorizeMerchantMatchesWholeWordsOnly() {
+        CategorizationRuleCacheSnapshot snapshot = new CategorizationRuleCacheSnapshot(
+                9L,
+                List.of(
+                        new CachedCategorizationRule(1L, "SHELL", 5L, 10),
+                        new CachedCategorizationRule(2L, "RENT", 6L, 20),
+                        new CachedCategorizationRule(3L, "MORTGAGE", 6L, 30)
+                )
+        );
+
+        when(categorizationRuleCache.getSnapshot(42L)).thenReturn(snapshot);
+
+        assertThat(categorizationService.categorizeMerchant("Shelly's Diner", 42L)).isEqualTo(9L);
+        assertThat(categorizationService.categorizeMerchant("SHELL OIL 4412", 42L)).isEqualTo(5L);
+        assertThat(categorizationService.categorizeMerchant("MONTHLY RENT PAYMENT", 42L)).isEqualTo(6L);
+        assertThat(categorizationService.categorizeMerchant("WELLS FARGO MORTGAGE", 42L)).isEqualTo(6L);
+    }
 }

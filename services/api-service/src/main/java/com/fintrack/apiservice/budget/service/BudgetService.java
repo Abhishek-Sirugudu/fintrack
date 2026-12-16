@@ -60,7 +60,9 @@ public class BudgetService {
     public BudgetResponse createBudget(Long userId, BudgetCreateRequest request) {
         FintrackUser user = userRepository.findById(userId).orElseThrow(() -> new FintrackUserNotFoundException(userId));
 
-        Category category = categoryRepository.findById(request.getCategoryId()).orElseThrow(CategoryNotFoundException::new);
+        Category category = categoryRepository.findById(request.getCategoryId())
+                .filter(found -> found.getUserId() == null || found.getUserId().equals(userId))
+                .orElseThrow(CategoryNotFoundException::new);
 
         LocalDate budgetMonth = request.getBudgetMonth().atDay(1);
 

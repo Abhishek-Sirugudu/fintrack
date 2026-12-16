@@ -7,6 +7,7 @@ import {
 } from './components/routing/RouteGuards'
 import AccountsPage from './pages/AccountsPage'
 import BudgetsPage from './pages/BudgetsPage'
+import CategoriesPage from './pages/CategoriesPage'
 import DashboardPage from './pages/DashboardPage'
 import ImportsPage from './pages/ImportsPage'
 import LoginPage from './pages/LoginPage'
@@ -31,6 +32,7 @@ function App() {
           <Route path="accounts" element={<AccountsPage />} />
           <Route path="transactions" element={<TransactionsPage />} />
           <Route path="budgets" element={<BudgetsPage />} />
+          <Route path="categories" element={<CategoriesPage />} />
           <Route path="imports" element={<ImportsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="profile" element={<ProfilePage />} />

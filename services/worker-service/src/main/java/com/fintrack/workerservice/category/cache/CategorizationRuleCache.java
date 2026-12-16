@@ -23,6 +23,7 @@ public class CategorizationRuleCache {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CategorizationRuleCache.class);
     private static final String CACHE_KEY = "fintrack:categorization-rules:v1";
+    private static final String USER_CACHE_KEY_PREFIX = "fintrack:categorization-rules:v1:user:";
     private static final String FALLBACK_CATEGORY_NAME = "Other";
 
     private final StringRedisTemplate redisTemplate;
@@ -49,26 +50,35 @@ public class CategorizationRuleCache {
     }
 
     public CategorizationRuleCacheSnapshot getSnapshot() {
-        CategorizationRuleCacheSnapshot cachedSnapshot = readFromRedis();
+        return getSnapshot(null);
+    }
+
+    public CategorizationRuleCacheSnapshot getSnapshot(Long userId) {
+        String cacheKey = cacheKeyFor(userId);
+        CategorizationRuleCacheSnapshot cachedSnapshot = readFromRedis(cacheKey);
 
         if (cachedSnapshot != null) {
             metrics.recordHit();
-            LOGGER.debug("Categorization-rule cache hit");
+            LOGGER.debug("Categorization-rule cache hit: userId={}", userId);
             return cachedSnapshot;
         }
 
         metrics.recordMiss();
-        LOGGER.debug("Categorization-rule cache miss");
+        LOGGER.debug("Categorization-rule cache miss: userId={}", userId);
 
-        CategorizationRuleCacheSnapshot databaseSnapshot = loadFromDatabase();
-        writeToRedis(databaseSnapshot);
+        CategorizationRuleCacheSnapshot databaseSnapshot = loadFromDatabase(userId);
+        writeToRedis(cacheKey, databaseSnapshot);
 
         return databaseSnapshot;
     }
 
-    private CategorizationRuleCacheSnapshot readFromRedis() {
+    private String cacheKeyFor(Long userId) {
+        return userId == null ? CACHE_KEY : USER_CACHE_KEY_PREFIX + userId;
+    }
+
+    private CategorizationRuleCacheSnapshot readFromRedis(String cacheKey) {
         try {
-            String cachedJson = redisTemplate.opsForValue().get(CACHE_KEY);
+            String cachedJson = redisTemplate.opsForValue().get(cacheKey);
 
             if (cachedJson == null) {
                 return null;
@@ -77,11 +87,11 @@ public class CategorizationRuleCache {
             try {
                 return jsonMapper.readValue(cachedJson, CategorizationRuleCacheSnapshot.class);
             } catch (JacksonException exception) {
-            metrics.recordDeserializationError();
-            LOGGER.warn("Cached categorization rules could not be deserialized; rebuilding the cache");
-            evict();
-            return null;
-        }
+                metrics.recordDeserializationError();
+                LOGGER.warn("Cached categorization rules could not be deserialized; rebuilding the cache");
+                evictKey(cacheKey);
+                return null;
+            }
         } catch (DataAccessException exception) {
             metrics.recordRedisReadError();
             LOGGER.warn("Redis read failed; using PostgreSQL categorization rules: {}", exception.getMessage());
@@ -89,29 +99,44 @@ public class CategorizationRuleCache {
         }
     }
 
-    private CategorizationRuleCacheSnapshot loadFromDatabase() {
+    private CategorizationRuleCacheSnapshot loadFromDatabase(Long userId) {
         Category fallbackCategory = categoryRepository
-                .findByNameIgnoreCase(FALLBACK_CATEGORY_NAME)
+                .findByUserIdIsNullAndNameIgnoreCase(FALLBACK_CATEGORY_NAME)
+                .or(() -> categoryRepository.findByNameIgnoreCase(FALLBACK_CATEGORY_NAME))
                 .orElseThrow(() -> new IllegalStateException("Required fallback category 'Other' is missing"));
 
-        List<CachedCategorizationRule> cachedRules = categorizationRuleRepository
-                .findAllByActiveTrueOrderByPriorityAscIdAsc()
-                .stream()
-                .map(rule -> new CachedCategorizationRule(
-                        rule.getId(),
-                        MerchantNormalizer.normalize(rule.getMerchantPattern()),
-                        rule.getCategoryId(),
-                        rule.getPriority()
-                ))
-                .toList();
+        List<CachedCategorizationRule> cachedRules = new java.util.ArrayList<>();
 
-        return new CategorizationRuleCacheSnapshot(fallbackCategory.getId(), cachedRules);
+        if (userId != null) {
+            categorizationRuleRepository
+                    .findAllByUserIdAndActiveTrueOrderByPriorityAscIdAsc(userId)
+                    .stream()
+                    .map(this::toCachedRule)
+                    .forEach(cachedRules::add);
+        }
+
+        categorizationRuleRepository
+                .findAllByUserIdIsNullAndActiveTrueOrderByPriorityAscIdAsc()
+                .stream()
+                .map(this::toCachedRule)
+                .forEach(cachedRules::add);
+
+        return new CategorizationRuleCacheSnapshot(fallbackCategory.getId(), List.copyOf(cachedRules));
     }
 
-    private void writeToRedis(CategorizationRuleCacheSnapshot snapshot) {
+    private CachedCategorizationRule toCachedRule(com.fintrack.workerservice.category.entity.CategorizationRule rule) {
+        return new CachedCategorizationRule(
+                rule.getId(),
+                MerchantNormalizer.normalize(rule.getMerchantPattern()),
+                rule.getCategoryId(),
+                rule.getPriority()
+        );
+    }
+
+    private void writeToRedis(String cacheKey, CategorizationRuleCacheSnapshot snapshot) {
         try {
             String serializedSnapshot = jsonMapper.writeValueAsString(snapshot);
-            redisTemplate.opsForValue().set(CACHE_KEY, serializedSnapshot, cacheTtl);
+            redisTemplate.opsForValue().set(cacheKey, serializedSnapshot, cacheTtl);
         } catch (JacksonException exception) {
             metrics.recordSerializationError();
             LOGGER.warn("Categorization-rule snapshot could not be serialized; continuing without caching");
@@ -122,13 +147,21 @@ public class CategorizationRuleCache {
     }
 
     public boolean evict() {
+        return evictKey(CACHE_KEY);
+    }
+
+    public boolean evict(Long userId) {
+        return evictKey(cacheKeyFor(userId));
+    }
+
+    private boolean evictKey(String cacheKey) {
         try {
-            boolean deleted = Boolean.TRUE.equals(redisTemplate.delete(CACHE_KEY));
+            boolean deleted = Boolean.TRUE.equals(redisTemplate.delete(cacheKey));
 
             if (deleted) {
-                LOGGER.info("Categorization-rule cache evicted");
+                LOGGER.info("Categorization-rule cache evicted: key={}", cacheKey);
             } else {
-                LOGGER.debug("Categorization-rule cache was already empty");
+                LOGGER.debug("Categorization-rule cache was already empty: key={}", cacheKey);
             }
 
             return deleted;

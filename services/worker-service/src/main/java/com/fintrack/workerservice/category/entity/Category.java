@@ -22,4 +22,7 @@ public class Category {
 
     @Column(name = "name", nullable = false, length = 100)
     private String name;
+
+    @Column(name = "user_id")
+    private Long userId;
 }

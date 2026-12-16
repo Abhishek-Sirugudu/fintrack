@@ -108,7 +108,7 @@ class CategorizationRuleCacheTest {
         when(valueOperations.get(CACHE_KEY)).thenReturn(null);
         when(categoryRepository.findByNameIgnoreCase("Other")).thenReturn(Optional.of(other));
         when(other.getId()).thenReturn(9L);
-        when(categorizationRuleRepository.findAllByActiveTrueOrderByPriorityAscIdAsc())
+        when(categorizationRuleRepository.findAllByUserIdIsNullAndActiveTrueOrderByPriorityAscIdAsc())
                 .thenReturn(List.of(rule));
         when(rule.getId()).thenReturn(1L);
         when(rule.getMerchantPattern()).thenReturn("  publix    store  ");
@@ -140,7 +140,7 @@ class CategorizationRuleCacheTest {
         when(valueOperations.get(CACHE_KEY)).thenReturn("{invalid-json");
         when(categoryRepository.findByNameIgnoreCase("Other")).thenReturn(Optional.of(other));
         when(other.getId()).thenReturn(9L);
-        when(categorizationRuleRepository.findAllByActiveTrueOrderByPriorityAscIdAsc())
+        when(categorizationRuleRepository.findAllByUserIdIsNullAndActiveTrueOrderByPriorityAscIdAsc())
                 .thenReturn(List.of());
 
         CategorizationRuleCacheSnapshot result = categorizationRuleCache.getSnapshot();
@@ -161,7 +161,7 @@ class CategorizationRuleCacheTest {
                 .thenThrow(new DataAccessResourceFailureException("Redis unavailable"));
         when(categoryRepository.findByNameIgnoreCase("Other")).thenReturn(Optional.of(other));
         when(other.getId()).thenReturn(9L);
-        when(categorizationRuleRepository.findAllByActiveTrueOrderByPriorityAscIdAsc())
+        when(categorizationRuleRepository.findAllByUserIdIsNullAndActiveTrueOrderByPriorityAscIdAsc())
                 .thenReturn(List.of());
 
         CategorizationRuleCacheSnapshot result = categorizationRuleCache.getSnapshot();
@@ -180,7 +180,7 @@ class CategorizationRuleCacheTest {
         when(valueOperations.get(CACHE_KEY)).thenReturn(null);
         when(categoryRepository.findByNameIgnoreCase("Other")).thenReturn(Optional.of(other));
         when(other.getId()).thenReturn(9L);
-        when(categorizationRuleRepository.findAllByActiveTrueOrderByPriorityAscIdAsc())
+        when(categorizationRuleRepository.findAllByUserIdIsNullAndActiveTrueOrderByPriorityAscIdAsc())
                 .thenReturn(List.of());
 
         doThrow(new DataAccessResourceFailureException("Redis unavailable"))
@@ -203,7 +203,7 @@ class CategorizationRuleCacheTest {
         when(valueOperations.get(CACHE_KEY)).thenReturn(null);
         when(categoryRepository.findByNameIgnoreCase("Other")).thenReturn(Optional.of(other));
         when(other.getId()).thenReturn(9L);
-        when(categorizationRuleRepository.findAllByActiveTrueOrderByPriorityAscIdAsc())
+        when(categorizationRuleRepository.findAllByUserIdIsNullAndActiveTrueOrderByPriorityAscIdAsc())
                 .thenReturn(List.of());
         when(failingJsonMapper.writeValueAsString(any(CategorizationRuleCacheSnapshot.class)))
                 .thenThrow(serializationException);
@@ -233,7 +233,7 @@ class CategorizationRuleCacheTest {
                 .thenThrow(new DataAccessResourceFailureException("Redis unavailable"));
         when(categoryRepository.findByNameIgnoreCase("Other")).thenReturn(Optional.of(other));
         when(other.getId()).thenReturn(9L);
-        when(categorizationRuleRepository.findAllByActiveTrueOrderByPriorityAscIdAsc())
+        when(categorizationRuleRepository.findAllByUserIdIsNullAndActiveTrueOrderByPriorityAscIdAsc())
                 .thenReturn(List.of());
 
         CategorizationRuleCacheSnapshot result = categorizationRuleCache.getSnapshot();
@@ -308,5 +308,49 @@ class CategorizationRuleCacheTest {
 
         assertThat(result).isFalse();
         assertThat(errorCount("eviction")).isEqualTo(1.0);
+    }
+
+    @Test
+    void getSnapshotWithUserIdUsesPerUserKeyAndOrdersUserRulesFirst() {
+        Category other = mock(Category.class);
+        CategorizationRule userRule = mock(CategorizationRule.class);
+        CategorizationRule systemRule = mock(CategorizationRule.class);
+        String userKey = "fintrack:categorization-rules:v1:user:42";
+
+        when(valueOperations.get(userKey)).thenReturn(null);
+        when(categoryRepository.findByNameIgnoreCase("Other")).thenReturn(Optional.of(other));
+        when(other.getId()).thenReturn(9L);
+        when(categorizationRuleRepository.findAllByUserIdAndActiveTrueOrderByPriorityAscIdAsc(42L))
+                .thenReturn(List.of(userRule));
+        when(categorizationRuleRepository.findAllByUserIdIsNullAndActiveTrueOrderByPriorityAscIdAsc())
+                .thenReturn(List.of(systemRule));
+
+        when(userRule.getId()).thenReturn(100L);
+        when(userRule.getMerchantPattern()).thenReturn("CHEWY");
+        when(userRule.getCategoryId()).thenReturn(15L);
+        when(userRule.getPriority()).thenReturn(50);
+
+        when(systemRule.getId()).thenReturn(1L);
+        when(systemRule.getMerchantPattern()).thenReturn("SHELL");
+        when(systemRule.getCategoryId()).thenReturn(5L);
+        when(systemRule.getPriority()).thenReturn(10);
+
+        CategorizationRuleCacheSnapshot result = categorizationRuleCache.getSnapshot(42L);
+
+        assertThat(result.getRules()).hasSize(2);
+        assertThat(result.getRules().get(0).getId()).isEqualTo(100L);
+        assertThat(result.getRules().get(1).getId()).isEqualTo(1L);
+        verify(valueOperations).set(eq(userKey), anyString(), eq(CACHE_TTL));
+    }
+
+    @Test
+    void evictWithUserIdDeletesPerUserKey() {
+        String userKey = "fintrack:categorization-rules:v1:user:42";
+        when(redisTemplate.delete(userKey)).thenReturn(true);
+
+        boolean result = categorizationRuleCache.evict(42L);
+
+        assertThat(result).isTrue();
+        verify(redisTemplate).delete(userKey);
     }
 }

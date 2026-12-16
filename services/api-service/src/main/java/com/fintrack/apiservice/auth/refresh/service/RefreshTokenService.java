@@ -83,7 +83,10 @@ public class RefreshTokenService {
 
         Instant now = Instant.now();
 
-        if (existingToken.getRevokedAt() != null || !existingToken.getExpiresAt().isAfter(now)) {
+        if (existingToken.getRevokedAt() != null
+                || !existingToken.getExpiresAt().isAfter(now)
+                || !existingToken.getUser().isActive()
+                || existingToken.getUser().getErasedAt() != null) {
             throw new InvalidRefreshTokenException();
         }
 

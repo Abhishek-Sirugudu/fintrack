@@ -1,6 +1,7 @@
 package com.fintrack.apiservice.user.service;
 
 import com.fintrack.apiservice.auth.dto.FintrackUserProfileUpdateRequest;
+import com.fintrack.apiservice.auth.refresh.repository.RefreshTokenRepository;
 import com.fintrack.apiservice.user.exception.EmailAlreadyExistsException;
 import com.fintrack.apiservice.user.exception.FintrackUserNotFoundException;
 import com.fintrack.apiservice.user.entity.FintrackUser;
@@ -13,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,13 +24,16 @@ public class FintrackUserService {
 
     private final FintrackUserRepository repository;
     private final FintrackUserMapper mapper;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     public FintrackUserService(
             FintrackUserRepository repository,
-            FintrackUserMapper mapper
+            FintrackUserMapper mapper,
+            RefreshTokenRepository refreshTokenRepository
     ) {
         this.repository = repository;
         this.mapper = mapper;
+        this.refreshTokenRepository = refreshTokenRepository;
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -113,12 +118,24 @@ public class FintrackUserService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public void deleteUser(Long id) {
-
         FintrackUser user = repository.findById(id)
-                .orElseThrow(() ->
-                        new FintrackUserNotFoundException(id)
-                );
+                .orElseThrow(() -> new FintrackUserNotFoundException(id));
 
-        repository.delete(user);
+        Instant now = Instant.now();
+        user.deactivate(now);
+        refreshTokenRepository.revokeAllActiveByUserId(id, now);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public FintrackUserResponse eraseUser(Long id) {
+        FintrackUser user = repository.findById(id)
+                .orElseThrow(() -> new FintrackUserNotFoundException(id));
+
+        Instant now = Instant.now();
+        refreshTokenRepository.revokeAllActiveByUserId(id, now);
+        user.erase(now);
+
+        return mapper.toResponse(user);
     }
 }

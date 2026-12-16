@@ -349,6 +349,30 @@ class FinancialAccountServiceTest {
         verify(accountRepository, never()).flush();
     }
 
+    @Test
+    void reopenAccountChangesClosedAccountToActive() {
+        Long userId = 7L;
+        Long accountId = 100L;
+
+        FinancialAccount account = new FinancialAccount();
+        account.setId(accountId);
+        account.setName("Main Checking");
+        account.setAccountType(AccountType.CHECKING);
+        attachOwner(account, userId, SupportedCurrency.USD);
+        account.setOpeningBalance(new BigDecimal("2500.00"));
+        account.setCurrentBalance(new BigDecimal("2500.00"));
+        account.setStatus(AccountStatus.CLOSED);
+        account.setVersion(3L);
+
+        when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.of(account));
+
+        FinancialAccountResponse response = accountService.reopenAccount(userId, accountId);
+
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(response.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        verify(accountRepository).flush();
+    }
+
     private void attachOwner(FinancialAccount account, Long userId, SupportedCurrency currency) {
         FintrackUser user = new FintrackUser();
         user.setId(userId);

@@ -1,0 +1,4 @@
+ALTER TABLE fintrack_user
+    ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN deactivated_at TIMESTAMPTZ,
+    ADD COLUMN erased_at TIMESTAMPTZ;

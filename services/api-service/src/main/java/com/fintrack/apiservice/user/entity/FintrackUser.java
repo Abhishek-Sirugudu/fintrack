@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,8 +42,32 @@ public class FintrackUser {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "active", nullable = false)
+    private boolean active = true;
+
+    @Column(name = "deactivated_at")
+    private Instant deactivatedAt;
+
+    @Column(name = "erased_at")
+    private Instant erasedAt;
+
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private List<FinancialAccount> accounts = new ArrayList<>();
+
+    public void deactivate(Instant now) {
+        this.active = false;
+        if (this.deactivatedAt == null) {
+            this.deactivatedAt = now;
+        }
+    }
+
+    public void erase(Instant now) {
+        deactivate(now);
+        this.erasedAt = now;
+        this.username = "deleted-user-" + this.id;
+        this.email = "deleted-" + this.id + "@erased.local";
+        this.passwordHash = "!ERASED!";
+    }
 }

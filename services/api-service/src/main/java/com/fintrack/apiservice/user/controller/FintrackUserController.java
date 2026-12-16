@@ -88,4 +88,10 @@ public class FintrackUserController {
 
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/{id}/erase")
+    public ResponseEntity<FintrackUserResponse> eraseUser(@PathVariable Long id) {
+
+        return ResponseEntity.ok(service.eraseUser(id));
+    }
 }

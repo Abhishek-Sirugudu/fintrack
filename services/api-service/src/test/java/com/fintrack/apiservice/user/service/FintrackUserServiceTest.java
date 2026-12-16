@@ -1,5 +1,6 @@
 package com.fintrack.apiservice.user.service;
 
+import com.fintrack.apiservice.auth.refresh.repository.RefreshTokenRepository;
 import com.fintrack.apiservice.user.dto.FintrackUserResponse;
 import com.fintrack.apiservice.user.dto.FintrackUserUpdateRequest;
 import com.fintrack.apiservice.user.entity.FintrackUser;
@@ -17,6 +18,10 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,6 +32,9 @@ class FintrackUserServiceTest {
 
     @Mock
     private FintrackUserMapper mapper;
+
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
 
     @InjectMocks
     private FintrackUserService userService;
@@ -83,6 +91,40 @@ class FintrackUserServiceTest {
         assertThat(actual).isSameAs(expected);
         assertThat(targetUser.getUsername()).isEqualTo("Alice");
         assertThat(targetUser.getEmail()).isEqualTo("Alice@example.com");
+    }
+
+    @Test
+    void deleteUserDeactivatesAndRevokesTokensInsteadOfHardDelete() {
+        FintrackUser targetUser = user(1L, "alice", "alice@example.com");
+
+        when(repository.findById(1L)).thenReturn(Optional.of(targetUser));
+
+        userService.deleteUser(1L);
+
+        assertThat(targetUser.isActive()).isFalse();
+        assertThat(targetUser.getDeactivatedAt()).isNotNull();
+        verify(refreshTokenRepository).revokeAllActiveByUserId(eq(1L), any());
+        verify(repository, never()).delete(any());
+    }
+
+    @Test
+    void eraseUserAnonymizesPiiAndRevokesTokens() {
+        FintrackUser targetUser = user(1L, "alice", "alice@example.com");
+        FintrackUserResponse expected = org.mockito.Mockito.mock(FintrackUserResponse.class);
+
+        when(repository.findById(1L)).thenReturn(Optional.of(targetUser));
+        when(mapper.toResponse(targetUser)).thenReturn(expected);
+
+        FintrackUserResponse actual = userService.eraseUser(1L);
+
+        assertThat(actual).isSameAs(expected);
+        assertThat(targetUser.isActive()).isFalse();
+        assertThat(targetUser.getErasedAt()).isNotNull();
+        assertThat(targetUser.getUsername()).isEqualTo("deleted-user-1");
+        assertThat(targetUser.getEmail()).isEqualTo("deleted-1@erased.local");
+        assertThat(targetUser.getPasswordHash()).isEqualTo("!ERASED!");
+        verify(refreshTokenRepository).revokeAllActiveByUserId(eq(1L), any());
+        verify(repository, never()).delete(any());
     }
 
     private FintrackUser user(Long id, String username, String email) {

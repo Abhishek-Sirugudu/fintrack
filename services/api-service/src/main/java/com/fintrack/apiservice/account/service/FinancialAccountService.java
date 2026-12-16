@@ -152,6 +152,23 @@ public class FinancialAccountService {
         return mapper.toResponse(account);
     }
 
+    @Transactional
+    public FinancialAccountResponse reopenAccount(Long userId, Long accountId) {
+        FinancialAccount account = accountRepository
+                .findByIdAndUserId(accountId, userId)
+                .orElseThrow(FinancialAccountNotFoundException::new);
+
+        if (account.getStatus() == AccountStatus.ACTIVE) {
+            return mapper.toResponse(account);
+        }
+
+        account.setStatus(AccountStatus.ACTIVE);
+
+        accountRepository.flush();
+
+        return mapper.toResponse(account);
+    }
+
     private boolean isDuplicateAccountNameViolation(DataIntegrityViolationException exception) {
         Throwable cause = exception;
 

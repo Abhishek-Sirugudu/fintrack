@@ -45,4 +45,13 @@ export const accountApi = {
       },
     )
   },
+
+  reopenAccount(accountId: number) {
+    return apiRequest<FinancialAccount>(
+      `/api/v1/accounts/${accountId}/reopen`,
+      {
+        method: 'PATCH',
+      },
+    )
+  },
 }

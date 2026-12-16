@@ -226,6 +226,29 @@ function AccountsPage() {
     }
   }
 
+  async function handleReopenAccount() {
+    if (!selectedAccount) {
+      return
+    }
+
+    setSubmitting(true)
+    setFormMessage(null)
+
+    try {
+      await accountApi.reopenAccount(selectedAccount.id)
+      setDialogMode(null)
+      setSelectedAccount(null)
+      setLoading(true)
+      await refreshAccounts(currentPage)
+    } catch (error) {
+      setFormMessage(
+        getErrorMessage(error, 'The account could not be reopened.'),
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function handleCloseAccount() {
     if (!selectedAccount) {
       return
@@ -251,6 +274,29 @@ function AccountsPage() {
     } catch (error) {
       setFormMessage(
         getErrorMessage(error, 'The account could not be closed.'),
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleReopenAccount() {
+    if (!selectedAccount) {
+      return
+    }
+
+    setSubmitting(true)
+    setFormMessage(null)
+
+    try {
+      await accountApi.reopenAccount(selectedAccount.id)
+      setDialogMode(null)
+      setSelectedAccount(null)
+      setLoading(true)
+      await refreshAccounts(currentPage)
+    } catch (error) {
+      setFormMessage(
+        getErrorMessage(error, 'The account could not be reopened.'),
       )
     } finally {
       setSubmitting(false)
@@ -609,6 +655,17 @@ function AccountsPage() {
                       type="button"
                     >
                       Close account
+                    </button>
+                  )}
+
+                  {selectedAccount?.status === 'CLOSED' && (
+                    <button
+                      className="button button--secondary"
+                      disabled={submitting}
+                      onClick={() => void handleReopenAccount()}
+                      type="button"
+                    >
+                      Reopen account
                     </button>
                   )}
 

@@ -22,4 +22,17 @@ public class FintrackUserResponse {
     private Role role;
 
     private LocalDateTime createdAt;
+
+    private boolean active;
+
+    public FintrackUserResponse(
+            Long id,
+            String username,
+            String email,
+            SupportedCurrency currency,
+            Role role,
+            LocalDateTime createdAt
+    ) {
+        this(id, username, email, currency, role, createdAt, true);
+    }
 }

@@ -110,4 +110,17 @@ public class FinancialAccountController {
 
         return ResponseEntity.ok(response);
     }
+
+    @PatchMapping("/{accountId}/reopen")
+    public ResponseEntity<FinancialAccountResponse> reopenAccount(
+            @AuthenticationPrincipal
+            AuthenticatedUserPrincipal principal,
+
+            @PathVariable
+            Long accountId
+    ) {
+        FinancialAccountResponse response = accountService.reopenAccount(principal.getUserId(), accountId);
+
+        return ResponseEntity.ok(response);
+    }
 }

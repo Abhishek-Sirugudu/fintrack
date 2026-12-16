@@ -304,6 +304,33 @@ class FinancialAccountControllerTest {
     }
 
     @Test
+    void reopenAccountReturnsActiveAccountAndUsesAuthenticatedUserId() throws Exception {
+        FinancialAccountResponse serviceResponse = new FinancialAccountResponse();
+
+        serviceResponse.setId(100L);
+        serviceResponse.setName("Main Checking");
+        serviceResponse.setAccountType(AccountType.CHECKING);
+        serviceResponse.setCurrency("USD");
+        serviceResponse.setOpeningBalance(new BigDecimal("2500.00"));
+        serviceResponse.setCurrentBalance(new BigDecimal("2500.00"));
+        serviceResponse.setStatus(AccountStatus.ACTIVE);
+        serviceResponse.setVersion(5L);
+
+        when(accountService.reopenAccount(7L, 100L)).thenReturn(serviceResponse);
+
+        mockMvc.perform(
+                        patch("/api/v1/accounts/100/reopen")
+                                .header("Authorization", "Bearer valid-token")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(100))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.version").value(5));
+
+        verify(accountService).reopenAccount(7L, 100L);
+    }
+
+    @Test
     void updateAccountWithInvalidRequestReturnsBadRequest() throws Exception {
         mockMvc.perform(
                         put("/api/v1/accounts/100")

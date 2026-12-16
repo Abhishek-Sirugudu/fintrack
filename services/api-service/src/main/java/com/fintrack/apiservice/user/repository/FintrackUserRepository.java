@@ -1,6 +1,7 @@
 package com.fintrack.apiservice.user.repository;
 
 import com.fintrack.apiservice.user.entity.FintrackUser;
+import com.fintrack.apiservice.user.entity.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
@@ -21,4 +22,6 @@ public interface FintrackUserRepository extends JpaRepository<FintrackUser, Long
     Optional<FintrackUser> findByUsername(String username);
 
     Optional<FintrackUser> findByUsernameIgnoreCase(String username);
+
+    boolean existsByRole(Role role);
 }

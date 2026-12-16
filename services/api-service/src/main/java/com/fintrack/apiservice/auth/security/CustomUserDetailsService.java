@@ -32,6 +32,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         return User.builder()
                 .username(user.getUsername())
                 .password(user.getPasswordHash())
+                .disabled(!user.isActive() || user.getErasedAt() != null)
                 .roles(user.getRole().name())
                 .build();
     }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -18,6 +19,20 @@ public final class TransactionProcessingRequestEvent {
     private final TransactionProcessingReason reason;
     private final String correlationId;
     private final Instant occurredAt;
+    private final Long categoryId;
+    private final LocalDate transactionDate;
+    private final Long previousCategoryId;
+    private final LocalDate previousTransactionDate;
+
+    public TransactionProcessingRequestEvent(UUID eventId,
+                                             int eventVersion,
+                                             Long transactionId,
+                                             Long userId,
+                                             TransactionProcessingReason reason,
+                                             String correlationId,
+                                             Instant occurredAt) {
+        this(eventId, eventVersion, transactionId, userId, reason, correlationId, occurredAt, null, null, null, null);
+    }
 
     @JsonCreator
     public TransactionProcessingRequestEvent(@JsonProperty("eventId") UUID eventId,
@@ -26,7 +41,11 @@ public final class TransactionProcessingRequestEvent {
                                              @JsonProperty("userId") Long userId,
                                              @JsonProperty("reason") TransactionProcessingReason reason,
                                              @JsonProperty("correlationId") String correlationId,
-                                             @JsonProperty("occurredAt") Instant occurredAt) {
+                                             @JsonProperty("occurredAt") Instant occurredAt,
+                                             @JsonProperty("categoryId") Long categoryId,
+                                             @JsonProperty("transactionDate") LocalDate transactionDate,
+                                             @JsonProperty("previousCategoryId") Long previousCategoryId,
+                                             @JsonProperty("previousTransactionDate") LocalDate previousTransactionDate) {
         if (eventVersion < 1) {
             throw new IllegalArgumentException("Event version must be positive");
         }
@@ -38,6 +57,10 @@ public final class TransactionProcessingRequestEvent {
         this.reason = Objects.requireNonNull(reason, "Processing reason is required");
         this.correlationId = correlationId == null || correlationId.isBlank() ? eventId.toString() : correlationId;
         this.occurredAt = Objects.requireNonNull(occurredAt, "Occurred at is required");
+        this.categoryId = categoryId;
+        this.transactionDate = transactionDate;
+        this.previousCategoryId = previousCategoryId;
+        this.previousTransactionDate = previousTransactionDate;
     }
 
     public static TransactionProcessingRequestEvent create(UUID eventId,
@@ -54,6 +77,31 @@ public final class TransactionProcessingRequestEvent {
                 reason,
                 correlationId,
                 occurredAt
+        );
+    }
+
+    public static TransactionProcessingRequestEvent createWithBudgetContext(UUID eventId,
+                                                                            Long transactionId,
+                                                                            Long userId,
+                                                                            TransactionProcessingReason reason,
+                                                                            String correlationId,
+                                                                            Instant occurredAt,
+                                                                            Long categoryId,
+                                                                            LocalDate transactionDate,
+                                                                            Long previousCategoryId,
+                                                                            LocalDate previousTransactionDate) {
+        return new TransactionProcessingRequestEvent(
+                eventId,
+                CURRENT_VERSION,
+                transactionId,
+                userId,
+                reason,
+                correlationId,
+                occurredAt,
+                categoryId,
+                transactionDate,
+                previousCategoryId,
+                previousTransactionDate
         );
     }
 
@@ -83,5 +131,21 @@ public final class TransactionProcessingRequestEvent {
 
     public Instant getOccurredAt() {
         return occurredAt;
+    }
+
+    public Long getCategoryId() {
+        return categoryId;
+    }
+
+    public LocalDate getTransactionDate() {
+        return transactionDate;
+    }
+
+    public Long getPreviousCategoryId() {
+        return previousCategoryId;
+    }
+
+    public LocalDate getPreviousTransactionDate() {
+        return previousTransactionDate;
     }
 }

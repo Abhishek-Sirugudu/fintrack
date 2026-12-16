@@ -37,6 +37,11 @@ export interface FinancialTransactionCreateRequest {
   transactionDate: string
 }
 
+export interface FinancialTransactionUpdateRequest
+  extends FinancialTransactionCreateRequest {
+  version: number
+}
+
 export interface TransactionFilter {
   accountId?: number
   categoryId?: number

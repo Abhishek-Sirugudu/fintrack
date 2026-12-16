@@ -18,6 +18,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
               ON fa.id = ft.account_id
             WHERE ft.id = :transactionId
               AND fa.user_id = :userId
+              AND ft.deleted_at IS NULL
             """, nativeQuery = true)
     Optional<FinancialTransaction> findByIdAndUserId(@Param("transactionId") Long transactionId,
                                                      @Param("userId") Long userId);
@@ -29,6 +30,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
               ON fa.id = ft.account_id
             WHERE fa.user_id = :userId
               AND ft.category_id = :categoryId
+              AND ft.deleted_at IS NULL
               AND ft.transaction_type = 'EXPENSE'
               AND ft.processing_status = 'PROCESSED'
               AND ft.transaction_date >= :monthStart
@@ -39,5 +41,11 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
                                     @Param("monthStart") LocalDate monthStart,
                                     @Param("nextMonthStart") LocalDate nextMonthStart);
 
-    long countByImportId(Long importId);
+    @Query("""
+            SELECT COUNT(ft)
+            FROM FinancialTransaction ft
+            WHERE ft.importId = :importId
+              AND ft.deletedAt IS NULL
+            """)
+    long countByImportId(@Param("importId") Long importId);
 }

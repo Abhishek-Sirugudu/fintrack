@@ -14,6 +14,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
@@ -37,17 +38,29 @@ public class OutboxEventWriter {
     @Transactional(propagation = Propagation.MANDATORY)
     public void writeTransactionProcessingRequested(Long transactionId, Long userId,
                                                     TransactionProcessingReason reason) {
+        writeTransactionProcessingRequested(transactionId, userId, reason, null, null, null, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void writeTransactionProcessingRequested(Long transactionId, Long userId,
+                                                    TransactionProcessingReason reason,
+                                                    Long categoryId, LocalDate transactionDate,
+                                                    Long previousCategoryId, LocalDate previousTransactionDate) {
         UUID eventId = UUID.randomUUID();
         Instant occurredAt = Instant.now();
         String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
 
-        TransactionProcessingRequestEvent event = TransactionProcessingRequestEvent.create(
+        TransactionProcessingRequestEvent event = TransactionProcessingRequestEvent.createWithBudgetContext(
                 eventId,
                 transactionId,
                 userId,
                 reason,
                 correlationId,
-                occurredAt
+                occurredAt,
+                categoryId,
+                transactionDate,
+                previousCategoryId,
+                previousTransactionDate
         );
 
         Map<String, Object> payload = jsonMapper.convertValue(event, new TypeReference<Map<String, Object>>() {});

@@ -70,6 +70,9 @@ public class FinancialTransaction {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     public static FinancialTransaction createManual(
             FinancialAccount account,
             TransactionType transactionType,
@@ -118,5 +121,29 @@ public class FinancialTransaction {
     public void markFailed() {
         this.processingStatus =
                 ProcessingStatus.FAILED;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    public void updateDetails(
+            FinancialAccount account,
+            TransactionType transactionType,
+            BigDecimal amount,
+            String merchant,
+            String description,
+            LocalDate transactionDate
+    ) {
+        this.account = account;
+        this.transactionType = transactionType;
+        this.amount = amount;
+        this.merchant = merchant;
+        this.description = description;
+        this.transactionDate = transactionDate;
+    }
+
+    public void softDelete(Instant deletedAt) {
+        this.deletedAt = deletedAt;
     }
 }

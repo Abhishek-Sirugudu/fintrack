@@ -41,6 +41,7 @@ public interface SpendingSummaryRepository extends Repository<FinancialTransacti
             FROM FinancialTransaction transaction
             JOIN transaction.account account
             WHERE account.user.id = :userId
+              AND transaction.deletedAt IS NULL
               AND transaction.processingStatus = :processingStatus
               AND transaction.transactionDate >= :startDate
               AND transaction.transactionDate < :endDateExclusive
@@ -61,6 +62,7 @@ public interface SpendingSummaryRepository extends Repository<FinancialTransacti
             JOIN transaction.account account
             JOIN transaction.category category
             WHERE account.user.id = :userId
+              AND transaction.deletedAt IS NULL
               AND transaction.transactionType = :expenseType
               AND transaction.processingStatus = :processingStatus
               AND transaction.transactionDate >= :startDate
@@ -82,6 +84,7 @@ public interface SpendingSummaryRepository extends Repository<FinancialTransacti
         FROM FinancialTransaction transaction
         JOIN transaction.account account
         WHERE account.user.id = :userId
+          AND transaction.deletedAt IS NULL
           AND transaction.transactionType = :expenseType
           AND transaction.processingStatus = :processingStatus
           AND transaction.transactionDate >= :startDate
@@ -111,6 +114,7 @@ public interface SpendingSummaryRepository extends Repository<FinancialTransacti
         LEFT JOIN financial_transaction transaction
           ON transaction.account_id = account.id
          AND transaction.category_id = budget.category_id
+         AND transaction.deleted_at IS NULL
          AND transaction.transaction_type = :expenseType
          AND transaction.processing_status = :processingStatus
          AND transaction.transaction_date >= :monthStart

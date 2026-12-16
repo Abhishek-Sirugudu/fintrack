@@ -643,6 +643,45 @@ class FinancialTransactionControllerTest {
         verifyNoInteractions(transactionService);
     }
 
+    @Test
+    void updateTransactionReturnsUpdatedResponse() throws Exception {
+        FinancialTransactionResponse response = createOverriddenCategoryResponse();
+
+        when(transactionService.updateTransaction(eq(7L), eq(41L), any(FinancialTransactionUpdateRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(
+                        put("/api/v1/transactions/{transactionId}", 41L)
+                                .header("Authorization", "Bearer valid-token")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                    {
+                                      "accountId": 15,
+                                      "transactionType": "EXPENSE",
+                                      "amount": 83.42,
+                                      "merchant": "Publix #1472",
+                                      "description": "Weekly groceries",
+                                      "transactionDate": "2026-08-03",
+                                      "version": 0
+                                    }
+                                    """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(41L));
+    }
+
+    @Test
+    void deleteTransactionReturnsNoContent() throws Exception {
+        mockMvc.perform(
+                        delete("/api/v1/transactions/{transactionId}", 41L)
+                                .header("Authorization", "Bearer valid-token")
+                                .param("version", "0")
+                )
+                .andExpect(status().isNoContent());
+
+        verify(transactionService).deleteTransaction(7L, 41L, 0L);
+    }
+
     private FinancialTransactionResponse createOverriddenCategoryResponse() {
         return new FinancialTransactionResponse(
                 41L,

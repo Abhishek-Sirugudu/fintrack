@@ -1,5 +1,6 @@
 package com.fintrack.workerservice.transaction.service;
 
+import com.fintrack.eventcontracts.TransactionProcessingReason;
 import com.fintrack.eventcontracts.TransactionProcessingRequestEvent;
 import com.fintrack.workerservice.budget.model.BudgetEvaluationResult;
 import com.fintrack.workerservice.budget.service.BudgetEvaluationService;
@@ -62,6 +63,20 @@ public class TransactionProcessingRequestEventProcessor {
             return false;
         }
 
+        if (event.getReason() == TransactionProcessingReason.DELETED) {
+            if (event.getCategoryId() != null && event.getTransactionDate() != null) {
+                evaluateBudgetForCategoryAndDate(event, event.getCategoryId(), event.getTransactionDate());
+            }
+
+            LOGGER.info(
+                    "Processed transaction-deletion budget re-evaluation: eventId={}, transactionId={}, categoryId={}",
+                    event.getEventId(),
+                    event.getTransactionId(),
+                    event.getCategoryId()
+            );
+            return true;
+        }
+
         FinancialTransaction transaction = financialTransactionRepository
                 .findByIdAndUserId(event.getTransactionId(), event.getUserId())
                 .orElseThrow(() -> new FinancialTransactionNotFoundException(
@@ -80,15 +95,15 @@ public class TransactionProcessingRequestEventProcessor {
             Long categoryId = transaction.getCategoryId();
             LocalDate transactionDate = transaction.getTransactionDate();
 
-            Optional<BudgetEvaluationResult> evaluation = budgetEvaluationService.evaluate(
-                    event.getUserId(),
-                    categoryId,
-                    transactionDate
-            );
+            evaluateBudgetForCategoryAndDate(event, categoryId, transactionDate);
 
-            evaluation.ifPresent(result ->
-                    handleBudgetEvaluation(event, categoryId, transactionDate, result)
-            );
+            Long previousCategoryId = event.getPreviousCategoryId();
+            LocalDate previousTransactionDate = event.getPreviousTransactionDate();
+            if (previousCategoryId != null && previousTransactionDate != null
+                    && (!previousCategoryId.equals(categoryId)
+                    || !previousTransactionDate.withDayOfMonth(1).equals(transactionDate.withDayOfMonth(1)))) {
+                evaluateBudgetForCategoryAndDate(event, previousCategoryId, previousTransactionDate);
+            }
         }
 
         LOGGER.info(
@@ -102,6 +117,20 @@ public class TransactionProcessingRequestEventProcessor {
         );
 
         return true;
+    }
+
+    private void evaluateBudgetForCategoryAndDate(TransactionProcessingRequestEvent event,
+                                                  Long categoryId,
+                                                  LocalDate transactionDate) {
+        Optional<BudgetEvaluationResult> evaluation = budgetEvaluationService.evaluate(
+                event.getUserId(),
+                categoryId,
+                transactionDate
+        );
+
+        evaluation.ifPresent(result ->
+                handleBudgetEvaluation(event, categoryId, transactionDate, result)
+        );
     }
 
     private void handleBudgetEvaluation(TransactionProcessingRequestEvent event, Long categoryId,

@@ -81,6 +81,9 @@ public class FinancialTransaction {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     public static FinancialTransaction createImported(Long importId, int importRowNumber,
                                                       Long accountId, Long categoryId,
                                                       TransactionType transactionType, BigDecimal amount,
@@ -120,5 +123,9 @@ public class FinancialTransaction {
 
     public void markFailed() {
         processingStatus = ProcessingStatus.FAILED;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 }

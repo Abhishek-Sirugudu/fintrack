@@ -16,6 +16,9 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
     @EntityGraph(attributePaths = {"account", "category"})
     Optional<FinancialTransaction> findByIdAndAccountUserId(Long transactionId, Long userId);
 
+    @EntityGraph(attributePaths = {"account", "category"})
+    Optional<FinancialTransaction> findByIdAndAccountUserIdAndDeletedAtIsNull(Long transactionId, Long userId);
+
     @Override
     @EntityGraph(attributePaths = {"account", "category"})
     Page<FinancialTransaction> findAll(Specification<FinancialTransaction> specification, Pageable pageable);

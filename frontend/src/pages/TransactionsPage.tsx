@@ -173,6 +173,8 @@ function TransactionsPage() {
   const [pageMessage, setPageMessage] = useState<string | null>(null)
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
+  const [editingTransaction, setEditingTransaction] =
+    useState<FinancialTransaction | null>(null)
   const [createForm, setCreateForm] =
     useState<CreateForm>(createEmptyTransactionForm)
   const [createErrors, setCreateErrors] =
@@ -301,6 +303,7 @@ function TransactionsPage() {
       (account) => account.status === 'ACTIVE',
     )
 
+    setEditingTransaction(null)
     setCreateForm({
       ...createEmptyTransactionForm(),
       accountId: firstActiveAccount
@@ -312,9 +315,26 @@ function TransactionsPage() {
     setCreateDialogOpen(true)
   }
 
+  function openEditDialog(transaction: FinancialTransaction) {
+    setDetailsDialogOpen(false)
+    setEditingTransaction(transaction)
+    setCreateForm({
+      accountId: String(transaction.accountId),
+      transactionType: transaction.transactionType,
+      amount: String(transaction.amount),
+      merchant: transaction.merchant ?? '',
+      description: transaction.description ?? '',
+      transactionDate: transaction.transactionDate,
+    })
+    setCreateErrors({})
+    setCreateMessage(null)
+    setCreateDialogOpen(true)
+  }
+
   function closeCreateDialog() {
     if (!submitting) {
       setCreateDialogOpen(false)
+      setEditingTransaction(null)
     }
   }
 
@@ -327,28 +347,68 @@ function TransactionsPage() {
     setCreateMessage(null)
 
     try {
-      await transactionApi.createTransaction({
+      const payload = {
         accountId: Number(createForm.accountId),
         transactionType: createForm.transactionType,
         amount: Number(createForm.amount),
         merchant: createForm.merchant.trim() || undefined,
         description: createForm.description.trim() || undefined,
         transactionDate: createForm.transactionDate,
-      })
+      }
+
+      if (editingTransaction) {
+        await transactionApi.updateTransaction(editingTransaction.id, {
+          ...payload,
+          version: editingTransaction.version,
+        })
+        setPageMessage(
+          'Transaction updated. Account balance and budgets are being refreshed.',
+        )
+      } else {
+        await transactionApi.createTransaction(payload)
+        setPageMessage(
+          'Transaction created. Its category and budget effects may take a few seconds to finish processing.',
+        )
+        setCurrentPage(0)
+      }
 
       setCreateDialogOpen(false)
-      setPageMessage(
-        'Transaction created. Its category and budget effects may take a few seconds to finish processing.',
-      )
-      setCurrentPage(0)
+      setEditingTransaction(null)
       refreshTransactions()
     } catch (error) {
       if (error instanceof ApiError) {
         setCreateErrors(error.fieldErrors)
         setCreateMessage(error.message)
       } else {
-        setCreateMessage('The transaction could not be created.')
+        setCreateMessage(
+          editingTransaction
+            ? 'The transaction could not be updated.'
+            : 'The transaction could not be created.',
+        )
       }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleDeleteTransaction(transaction: FinancialTransaction) {
+    if (!window.confirm('Delete this transaction? Its balance effect will be reversed.')) {
+      return
+    }
+
+    setSubmitting(true)
+    setDetailsMessage(null)
+
+    try {
+      await transactionApi.deleteTransaction(transaction.id, transaction.version)
+      setDetailsDialogOpen(false)
+      setSelectedTransaction(null)
+      setPageMessage('Transaction deleted and balance reversed.')
+      refreshTransactions()
+    } catch (error) {
+      setDetailsMessage(
+        getErrorMessage(error, 'The transaction could not be deleted.'),
+      )
     } finally {
       setSubmitting(false)
     }
@@ -964,7 +1024,13 @@ function TransactionsPage() {
                   disabled={submitting}
                   type="submit"
                 >
-                  {submitting ? 'Creating…' : 'Create transaction'}
+                  {submitting
+                    ? editingTransaction
+                      ? 'Saving…'
+                      : 'Creating…'
+                    : editingTransaction
+                      ? 'Save changes'
+                      : 'Create transaction'}
                 </button>
               </footer>
             </form>
@@ -1103,6 +1169,24 @@ function TransactionsPage() {
                     </label>
 
                     <footer className="transaction-dialog__actions">
+                      <button
+                        className="button button--secondary"
+                        disabled={submitting}
+                        onClick={() => openEditDialog(selectedTransaction)}
+                        type="button"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="button button--danger"
+                        disabled={submitting}
+                        onClick={() =>
+                          void handleDeleteTransaction(selectedTransaction)
+                        }
+                        type="button"
+                      >
+                        Delete
+                      </button>
                       <button
                         className="button button--secondary"
                         disabled={submitting}

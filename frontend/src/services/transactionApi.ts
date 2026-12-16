@@ -1,6 +1,7 @@
 import type {
   FinancialTransaction,
   FinancialTransactionCreateRequest,
+  FinancialTransactionUpdateRequest,
   TransactionFilter,
   TransactionPageResponse,
 } from '../types/transaction'
@@ -38,6 +39,28 @@ export const transactionApi = {
       method: 'POST',
       body: JSON.stringify(request),
     })
+  },
+
+  updateTransaction(
+    transactionId: number,
+    request: FinancialTransactionUpdateRequest,
+  ) {
+    return apiRequest<FinancialTransaction>(
+      `/api/v1/transactions/${transactionId}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(request),
+      },
+    )
+  },
+
+  deleteTransaction(transactionId: number, version: number) {
+    return apiRequest<void>(
+      `/api/v1/transactions/${transactionId}?version=${version}`,
+      {
+        method: 'DELETE',
+      },
+    )
   },
 
   overrideCategory(

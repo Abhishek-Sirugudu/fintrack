@@ -12,12 +12,14 @@ import com.fintrack.apiservice.category.repository.CategoryRepository;
 import com.fintrack.apiservice.outbox.service.OutboxEventWriter;
 import com.fintrack.apiservice.transaction.dto.*;
 import com.fintrack.apiservice.transaction.entity.FinancialTransaction;
+import com.fintrack.apiservice.transaction.entity.FinancialTransactionAudit;
 import com.fintrack.apiservice.transaction.entity.ProcessingStatus;
 import com.fintrack.apiservice.transaction.entity.TransactionSource;
 import com.fintrack.apiservice.transaction.entity.TransactionType;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionNotFoundException;
 import com.fintrack.apiservice.transaction.exception.FinancialTransactionVersionConflictException;
 import com.fintrack.apiservice.transaction.mapper.FinancialTransactionMapper;
+import com.fintrack.apiservice.transaction.repository.FinancialTransactionAuditRepository;
 import com.fintrack.apiservice.transaction.repository.FinancialTransactionRepository;
 import com.fintrack.eventcontracts.TransactionProcessingReason;
 import org.junit.jupiter.api.Test;
@@ -52,6 +54,9 @@ class FinancialTransactionServiceTest {
     private FinancialTransactionRepository transactionRepository;
 
     @Mock
+    private FinancialTransactionAuditRepository auditRepository;
+
+    @Mock
     private FinancialAccountRepository accountRepository;
 
     @Mock
@@ -79,7 +84,7 @@ class FinancialTransactionServiceTest {
 
         FinancialTransactionResponse expectedResponse = org.mockito.Mockito.mock(FinancialTransactionResponse.class);
 
-        when(accountRepository.findByIdAndUserId(15L, 7L)).thenReturn(Optional.of(account));
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L)).thenReturn(Optional.of(account));
         mockTransactionSaveWithId(41L);
         when(transactionMapper.toResponse(any(FinancialTransaction.class))).thenReturn(expectedResponse);
 
@@ -125,7 +130,7 @@ class FinancialTransactionServiceTest {
         FinancialAccount account = createActiveAccount(new BigDecimal("1000.00"));
         FinancialTransactionCreateRequest request = createRequest(TransactionType.INCOME, new BigDecimal("250.00"));
 
-        when(accountRepository.findByIdAndUserId(15L, 7L)).thenReturn(Optional.of(account));
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L)).thenReturn(Optional.of(account));
         mockTransactionSaveWithId(41L);
         when(transactionMapper.toResponse(any(FinancialTransaction.class)))
                 .thenReturn(org.mockito.Mockito.mock(FinancialTransactionResponse.class));
@@ -155,7 +160,7 @@ class FinancialTransactionServiceTest {
         request.setMerchant(null);
         request.setDescription(null);
 
-        when(accountRepository.findByIdAndUserId(15L, 7L)).thenReturn(Optional.of(account));
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L)).thenReturn(Optional.of(account));
         mockTransactionSaveWithId(41L);
         when(transactionMapper.toResponse(any(FinancialTransaction.class)))
                 .thenReturn(org.mockito.Mockito.mock(FinancialTransactionResponse.class));
@@ -181,7 +186,7 @@ class FinancialTransactionServiceTest {
     void createTransactionRejectsMissingOrUnownedAccount() {
         FinancialTransactionCreateRequest request = createRequest(TransactionType.EXPENSE, new BigDecimal("20.00"));
 
-        when(accountRepository.findByIdAndUserId(15L, 7L)).thenReturn(Optional.empty());
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> transactionService.createTransaction(7L, request))
                 .isInstanceOf(FinancialAccountNotFoundException.class);
@@ -198,7 +203,7 @@ class FinancialTransactionServiceTest {
 
         FinancialTransactionCreateRequest request = createRequest(TransactionType.EXPENSE, new BigDecimal("83.42"));
 
-        when(accountRepository.findByIdAndUserId(15L, 7L)).thenReturn(Optional.of(account));
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L)).thenReturn(Optional.of(account));
 
         assertThatThrownBy(() -> transactionService.createTransaction(7L, request))
                 .isInstanceOf(FinancialAccountClosedException.class);
@@ -247,26 +252,26 @@ class FinancialTransactionServiceTest {
 
         FinancialTransactionResponse expectedResponse = org.mockito.Mockito.mock(FinancialTransactionResponse.class);
 
-        when(transactionRepository.findByIdAndAccountUserId(41L, 7L)).thenReturn(Optional.of(transaction));
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.of(transaction));
         when(transactionMapper.toResponse(transaction)).thenReturn(expectedResponse);
 
         FinancialTransactionResponse result = transactionService.getTransaction(7L, 41L);
 
         assertThat(result).isSameAs(expectedResponse);
 
-        verify(transactionRepository).findByIdAndAccountUserId(41L, 7L);
+        verify(transactionRepository).findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L);
         verify(transactionMapper).toResponse(transaction);
     }
 
     @Test
     void getTransactionRejectsMissingOrUnownedTransaction() {
-        when(transactionRepository.findByIdAndAccountUserId(41L, 7L)).thenReturn(Optional.empty());
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> transactionService.getTransaction(7L, 41L))
                 .isInstanceOf(FinancialTransactionNotFoundException.class)
                 .hasMessage("Financial transaction was not found");
 
-        verify(transactionRepository).findByIdAndAccountUserId(41L, 7L);
+        verify(transactionRepository).findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L);
         verifyNoInteractions(transactionMapper);
     }
 
@@ -362,7 +367,7 @@ class FinancialTransactionServiceTest {
 
         FinancialTransactionResponse expectedResponse = org.mockito.Mockito.mock(FinancialTransactionResponse.class);
 
-        when(transactionRepository.findByIdAndAccountUserId(41L, 7L)).thenReturn(Optional.of(transaction));
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.of(transaction));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(category));
         when(transactionMapper.toResponse(transaction)).thenReturn(expectedResponse);
 
@@ -372,7 +377,7 @@ class FinancialTransactionServiceTest {
         assertThat(transaction.getCategory()).isSameAs(category);
         assertThat(transaction.isManualCategoryOverride()).isTrue();
 
-        verify(transactionRepository).findByIdAndAccountUserId(41L, 7L);
+        verify(transactionRepository).findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L);
         verify(categoryRepository).findById(2L);
         verify(transactionRepository).flush();
         verifyNoInteractions(outboxEventWriter);
@@ -403,7 +408,7 @@ class FinancialTransactionServiceTest {
 
         FinancialTransactionResponse expectedResponse = org.mockito.Mockito.mock(FinancialTransactionResponse.class);
 
-        when(transactionRepository.findByIdAndAccountUserId(41L, 7L)).thenReturn(Optional.of(transaction));
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.of(transaction));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(category));
         when(transactionMapper.toResponse(transaction)).thenReturn(expectedResponse);
 
@@ -428,12 +433,12 @@ class FinancialTransactionServiceTest {
         request.setCategoryId(2L);
         request.setVersion(0L);
 
-        when(transactionRepository.findByIdAndAccountUserId(41L, 7L)).thenReturn(Optional.empty());
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> transactionService.overrideCategory(7L, 41L, request))
                 .isInstanceOf(FinancialTransactionNotFoundException.class);
 
-        verify(transactionRepository).findByIdAndAccountUserId(41L, 7L);
+        verify(transactionRepository).findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L);
         verifyNoInteractions(categoryRepository);
         verify(transactionRepository, never()).flush();
         verifyNoInteractions(outboxEventWriter);
@@ -459,7 +464,7 @@ class FinancialTransactionServiceTest {
         request.setCategoryId(2L);
         request.setVersion(0L);
 
-        when(transactionRepository.findByIdAndAccountUserId(41L, 7L)).thenReturn(Optional.of(transaction));
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.of(transaction));
 
         assertThatThrownBy(() -> transactionService.overrideCategory(7L, 41L, request))
                 .isInstanceOf(FinancialTransactionVersionConflictException.class)
@@ -468,7 +473,7 @@ class FinancialTransactionServiceTest {
         assertThat(transaction.getCategory()).isNull();
         assertThat(transaction.isManualCategoryOverride()).isFalse();
 
-        verify(transactionRepository).findByIdAndAccountUserId(41L, 7L);
+        verify(transactionRepository).findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L);
         verifyNoInteractions(categoryRepository);
         verify(transactionRepository, never()).flush();
         verifyNoInteractions(outboxEventWriter);
@@ -494,7 +499,7 @@ class FinancialTransactionServiceTest {
         request.setCategoryId(999L);
         request.setVersion(0L);
 
-        when(transactionRepository.findByIdAndAccountUserId(41L, 7L)).thenReturn(Optional.of(transaction));
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L)).thenReturn(Optional.of(transaction));
         when(categoryRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> transactionService.overrideCategory(7L, 41L, request))
@@ -504,10 +509,124 @@ class FinancialTransactionServiceTest {
         assertThat(transaction.getCategory()).isNull();
         assertThat(transaction.isManualCategoryOverride()).isFalse();
 
-        verify(transactionRepository).findByIdAndAccountUserId(41L, 7L);
+        verify(transactionRepository).findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L);
         verify(categoryRepository).findById(999L);
         verify(transactionRepository, never()).flush();
         verifyNoInteractions(outboxEventWriter);
         verifyNoInteractions(transactionMapper);
+    }
+
+    @Test
+    void updateTransactionReversesOldBalanceAppliesNewBalanceRecordsAuditAndOutbox() {
+        FinancialAccount account = createActiveAccount(new BigDecimal("900.00"));
+        Category groceries = org.mockito.Mockito.mock(Category.class);
+        when(groceries.getId()).thenReturn(9L);
+
+        FinancialTransaction transaction = FinancialTransaction.createManual(
+                account,
+                TransactionType.EXPENSE,
+                new BigDecimal("100.00"),
+                "Publix",
+                "Groceries",
+                LocalDate.of(2026, 8, 3)
+        );
+        ReflectionTestUtils.setField(transaction, "id", 41L);
+        ReflectionTestUtils.setField(transaction, "version", 2L);
+        ReflectionTestUtils.setField(transaction, "category", groceries);
+
+        FinancialTransactionUpdateRequest request = new FinancialTransactionUpdateRequest();
+        request.setAccountId(15L);
+        request.setTransactionType(TransactionType.EXPENSE);
+        request.setAmount(new BigDecimal("150.00"));
+        request.setMerchant("Whole Foods");
+        request.setDescription("Updated groceries");
+        request.setTransactionDate(LocalDate.of(2026, 9, 1));
+        request.setVersion(2L);
+
+        FinancialTransactionResponse expectedResponse = org.mockito.Mockito.mock(FinancialTransactionResponse.class);
+
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L))
+                .thenReturn(Optional.of(transaction));
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L))
+                .thenReturn(Optional.of(account));
+        when(transactionMapper.toResponse(transaction)).thenReturn(expectedResponse);
+
+        FinancialTransactionResponse actual = transactionService.updateTransaction(7L, 41L, request);
+
+        assertThat(actual).isSameAs(expectedResponse);
+        assertThat(account.getCurrentBalance()).isEqualByComparingTo("850.00");
+        assertThat(transaction.getAmount()).isEqualByComparingTo("150.00");
+        assertThat(transaction.getMerchant()).isEqualTo("Whole Foods");
+        verify(auditRepository).save(any(FinancialTransactionAudit.class));
+        verify(outboxEventWriter).writeTransactionProcessingRequested(
+                41L,
+                7L,
+                TransactionProcessingReason.UPDATED,
+                9L,
+                LocalDate.of(2026, 9, 1),
+                9L,
+                LocalDate.of(2026, 8, 3)
+        );
+    }
+
+    @Test
+    void deleteTransactionSoftDeletesReversesBalanceRecordsAuditAndOutbox() {
+        FinancialAccount account = createActiveAccount(new BigDecimal("900.00"));
+        Category groceries = org.mockito.Mockito.mock(Category.class);
+        when(groceries.getId()).thenReturn(9L);
+
+        FinancialTransaction transaction = FinancialTransaction.createManual(
+                account,
+                TransactionType.EXPENSE,
+                new BigDecimal("100.00"),
+                "Publix",
+                "Groceries",
+                LocalDate.of(2026, 8, 3)
+        );
+        ReflectionTestUtils.setField(transaction, "id", 41L);
+        ReflectionTestUtils.setField(transaction, "version", 3L);
+        ReflectionTestUtils.setField(transaction, "category", groceries);
+
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L))
+                .thenReturn(Optional.of(transaction));
+        when(accountRepository.findByIdAndUserIdForUpdate(15L, 7L))
+                .thenReturn(Optional.of(account));
+
+        transactionService.deleteTransaction(7L, 41L, 3L);
+
+        assertThat(transaction.isDeleted()).isTrue();
+        assertThat(account.getCurrentBalance()).isEqualByComparingTo("1000.00");
+        verify(auditRepository).save(any(FinancialTransactionAudit.class));
+        verify(outboxEventWriter).writeTransactionProcessingRequested(
+                41L,
+                7L,
+                TransactionProcessingReason.DELETED,
+                9L,
+                LocalDate.of(2026, 8, 3),
+                null,
+                null
+        );
+    }
+
+    @Test
+    void deleteTransactionRejectsVersionMismatch() {
+        FinancialAccount account = createActiveAccount(new BigDecimal("900.00"));
+        FinancialTransaction transaction = FinancialTransaction.createManual(
+                account,
+                TransactionType.EXPENSE,
+                new BigDecimal("100.00"),
+                "Publix",
+                "Groceries",
+                LocalDate.of(2026, 8, 3)
+        );
+        ReflectionTestUtils.setField(transaction, "id", 41L);
+        ReflectionTestUtils.setField(transaction, "version", 3L);
+
+        when(transactionRepository.findByIdAndAccountUserIdAndDeletedAtIsNull(41L, 7L))
+                .thenReturn(Optional.of(transaction));
+
+        assertThatThrownBy(() -> transactionService.deleteTransaction(7L, 41L, 2L))
+                .isInstanceOf(FinancialTransactionVersionConflictException.class);
+        assertThat(transaction.isDeleted()).isFalse();
     }
 }

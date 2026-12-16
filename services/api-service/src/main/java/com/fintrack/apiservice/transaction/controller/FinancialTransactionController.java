@@ -7,8 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -75,5 +74,27 @@ public class FinancialTransactionController {
         FinancialTransactionResponse response = transactionService.overrideCategory(principal.getUserId(), transactionId, request);
 
         return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/{transactionId}")
+    @Operation(summary = "Update transaction", description = "Updates a financial transaction using optimistic locking, adjusts balances, and re-evaluates budgets")
+    public ResponseEntity<FinancialTransactionResponse> updateTransaction(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable Long transactionId,
+            @Valid @RequestBody FinancialTransactionUpdateRequest request) {
+        FinancialTransactionResponse response = transactionService.updateTransaction(principal.getUserId(), transactionId, request);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{transactionId}")
+    @Operation(summary = "Delete transaction", description = "Soft-deletes a financial transaction using optimistic locking, reverses its balance effect, and re-evaluates budgets")
+    public ResponseEntity<Void> deleteTransaction(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable Long transactionId,
+            @RequestParam @NotNull Long version) {
+        transactionService.deleteTransaction(principal.getUserId(), transactionId, version);
+
+        return ResponseEntity.noContent().build();
     }
 }

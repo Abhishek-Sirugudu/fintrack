@@ -22,6 +22,8 @@ public final class FinancialTransactionSpecifications {
                     userId
             ));
 
+            predicates.add(criteriaBuilder.isNull(root.get("deletedAt")));
+
             if (filter.getAccountId() != null) {
                 predicates.add(criteriaBuilder.equal(
                         root.get("account").get("id"),

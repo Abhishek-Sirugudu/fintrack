@@ -5,5 +5,6 @@ public enum TransactionImportStatus {
     RUNNING,
     COMPLETED,
     FAILED,
-    ABANDONED
+    ABANDONED,
+    UNDONE
 }

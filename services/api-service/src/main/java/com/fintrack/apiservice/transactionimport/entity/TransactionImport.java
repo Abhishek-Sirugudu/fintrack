@@ -1,6 +1,7 @@
 package com.fintrack.apiservice.transactionimport.entity;
 
 import com.fintrack.apiservice.account.entity.FinancialAccount;
+import com.fintrack.apiservice.transactionimport.exception.TransactionImportStateException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -111,5 +112,24 @@ public class TransactionImport {
         transactionImport.failedRows = 0L;
 
         return transactionImport;
+    }
+
+    public void requeueForRetry() {
+        if (status != TransactionImportStatus.FAILED && status != TransactionImportStatus.ABANDONED) {
+            throw new TransactionImportStateException("Only failed or abandoned imports can be retried");
+        }
+
+        this.status = TransactionImportStatus.QUEUED;
+        this.failureSummary = null;
+        this.completedAt = null;
+    }
+
+    public void markUndone(Instant undoneAt) {
+        if (status != TransactionImportStatus.COMPLETED && status != TransactionImportStatus.FAILED) {
+            throw new TransactionImportStateException("Only completed or failed imports can be undone");
+        }
+
+        this.status = TransactionImportStatus.UNDONE;
+        this.completedAt = undoneAt;
     }
 }

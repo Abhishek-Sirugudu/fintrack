@@ -16,6 +16,7 @@ import com.fintrack.apiservice.transactionimport.exception.DuplicateImportFileEx
 import com.fintrack.apiservice.transactionimport.exception.InvalidTransactionImportFileException;
 import com.fintrack.apiservice.transactionimport.exception.TransactionImportNotFoundException;
 import com.fintrack.apiservice.transactionimport.exception.TransactionImportRejectedOutputNotAvailableException;
+import com.fintrack.apiservice.transactionimport.exception.TransactionImportStateException;
 import com.fintrack.apiservice.transactionimport.exception.TransactionImportStorageException;
 import com.fintrack.apiservice.user.exception.EmailAlreadyExistsException;
 import com.fintrack.apiservice.user.exception.FintrackUserNotFoundException;
@@ -361,6 +362,17 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+    @ExceptionHandler(TransactionImportStateException.class)
+    public ResponseEntity<ErrorResponse> handleTransactionImportState(TransactionImportStateException exception) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                exception.getMessage(),
+                Map.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 
     @ExceptionHandler(TransactionImportRejectedOutputNotAvailableException.class)

@@ -24,6 +24,7 @@ import { transactionImportApi } from '../services/transactionImportApi'
 import type { FinancialAccount } from '../types/account'
 import type {
   TransactionImport,
+  TransactionImportPageResponse,
   TransactionImportStatus,
 } from '../types/transactionImport'
 
@@ -31,6 +32,7 @@ const TERMINAL_STATUSES = new Set<TransactionImportStatus>([
   'COMPLETED',
   'FAILED',
   'ABANDONED',
+  'UNDONE',
 ])
 
 const STATUS_DETAILS = {
@@ -58,6 +60,11 @@ const STATUS_DETAILS = {
     label: 'Abandoned',
     description: 'The import exhausted its recovery window.',
     Icon: AlertTriangle,
+  },
+  UNDONE: {
+    label: 'Undone',
+    description: 'Committed transactions were reversed and soft-deleted.',
+    Icon: RefreshCw,
   },
 } satisfies Record<
   TransactionImportStatus,
@@ -121,6 +128,46 @@ function ImportsPage() {
   const [pollingError, setPollingError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState<string | null>(null)
+  const [actionLoadingId, setActionLoadingId] = useState<number | null>(null)
+
+  const [historyPage, setHistoryPage] = useState(0)
+  const [historyReloadKey, setHistoryReloadKey] = useState(0)
+  const [importHistory, setImportHistory] =
+    useState<TransactionImportPageResponse | null>(null)
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [historyError, setHistoryError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    setHistoryLoading(true)
+
+    transactionImportApi
+      .getImports(historyPage, 10)
+      .then((response) => {
+        if (!active) {
+          return
+        }
+
+        setImportHistory(response)
+        setHistoryError(null)
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setHistoryError(
+            getErrorMessage(error, 'Import history could not be loaded.'),
+          )
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setHistoryLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [historyPage, historyReloadKey])
 
   useEffect(() => {
     let active = true
@@ -268,6 +315,8 @@ function ImportsPage() {
       setLookupId(String(response.id))
       setSelectedFile(null)
       setPollingError(null)
+      setHistoryPage(0)
+      setHistoryReloadKey((current) => current + 1)
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setDuplicateConfirmRequired(true)
@@ -309,6 +358,50 @@ function ImportsPage() {
       )
     } finally {
       setLookupLoading(false)
+    }
+  }
+
+  async function handleRetryImport(importId: number) {
+    setActionLoadingId(importId)
+    setHistoryError(null)
+    setPollingError(null)
+
+    try {
+      const updated = await transactionImportApi.retryImport(importId)
+      if (trackedImport?.id === importId) {
+        setTrackedImport(updated)
+      }
+      setHistoryReloadKey((current) => current + 1)
+    } catch (error) {
+      const message = getErrorMessage(error, 'The import could not be retried.')
+      setHistoryError(message)
+      setPollingError(message)
+    } finally {
+      setActionLoadingId(null)
+    }
+  }
+
+  async function handleUndoImport(importId: number) {
+    if (!window.confirm('Undo this import? Committed transactions will be deleted and balances reversed.')) {
+      return
+    }
+
+    setActionLoadingId(importId)
+    setHistoryError(null)
+    setPollingError(null)
+
+    try {
+      const updated = await transactionImportApi.undoImport(importId)
+      if (trackedImport?.id === importId) {
+        setTrackedImport(updated)
+      }
+      setHistoryReloadKey((current) => current + 1)
+    } catch (error) {
+      const message = getErrorMessage(error, 'The import could not be undone.')
+      setHistoryError(message)
+      setPollingError(message)
+    } finally {
+      setActionLoadingId(null)
     }
   }
 
@@ -783,7 +876,163 @@ function ImportsPage() {
                     : 'Not available'}
                 </strong>
               </div>
+
+              <div>
+                <span>Committed rows</span>
+                <strong>{count(trackedImport.successfulRows)}</strong>
+              </div>
+
+              <div>
+                <span>Rejected rows</span>
+                <strong>{count(trackedImport.skippedRows)}</strong>
+              </div>
             </div>
+
+            {(trackedImport.status === 'FAILED' ||
+              trackedImport.status === 'ABANDONED' ||
+              trackedImport.status === 'COMPLETED') && (
+              <div className="import-status-actions" style={{ marginTop: '1rem' }}>
+                {(trackedImport.status === 'FAILED' ||
+                  trackedImport.status === 'ABANDONED') && (
+                  <button
+                    className="button button--secondary"
+                    disabled={actionLoadingId === trackedImport.id}
+                    onClick={() => void handleRetryImport(trackedImport.id)}
+                    type="button"
+                  >
+                    Retry import
+                  </button>
+                )}
+                {(trackedImport.status === 'COMPLETED' ||
+                  trackedImport.status === 'FAILED') && (
+                  <button
+                    className="button button--danger"
+                    disabled={actionLoadingId === trackedImport.id}
+                    onClick={() => void handleUndoImport(trackedImport.id)}
+                    type="button"
+                  >
+                    Undo import
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      <section className="import-panel">
+        <header className="import-panel__header">
+          <div>
+            <p className="eyebrow">Import history</p>
+            <h2>Past imports</h2>
+          </div>
+          <button
+            className="button button--secondary"
+            disabled={historyLoading}
+            onClick={() => setHistoryReloadKey((current) => current + 1)}
+            type="button"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+        </header>
+
+        {historyError && (
+          <div className="import-inline-message import-inline-message--error">
+            <AlertTriangle size={17} />
+            <span>{historyError}</span>
+          </div>
+        )}
+
+        {historyLoading ? (
+          <p>Loading import history…</p>
+        ) : !importHistory || importHistory.content.length === 0 ? (
+          <p>No imports submitted yet.</p>
+        ) : (
+          <>
+            <div className="transaction-list">
+              {importHistory.content.map((item) => (
+                <article className="transaction-row" key={item.id}>
+                  <div className="transaction-row__main">
+                    <div>
+                      <strong>
+                        #{item.id} · {item.originalFileName}
+                      </strong>
+                      <span>
+                        {item.accountName} · {formatDateTime(item.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="transaction-row__metadata">
+                    <span>Committed: {count(item.successfulRows)}</span>
+                    <small>Rejected: {count(item.skippedRows)}</small>
+                  </div>
+                  <div className="transaction-row__amount">
+                    <strong>{STATUS_DETAILS[item.status].label}</strong>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button
+                      className="button button--secondary"
+                      onClick={() => {
+                        setTrackedImport(item)
+                        setLookupId(String(item.id))
+                      }}
+                      type="button"
+                    >
+                      Inspect
+                    </button>
+                    {(item.status === 'FAILED' ||
+                      item.status === 'ABANDONED') && (
+                      <button
+                        className="button button--secondary"
+                        disabled={actionLoadingId === item.id}
+                        onClick={() => void handleRetryImport(item.id)}
+                        type="button"
+                      >
+                        Retry
+                      </button>
+                    )}
+                    {(item.status === 'COMPLETED' ||
+                      item.status === 'FAILED') && (
+                      <button
+                        className="button button--danger"
+                        disabled={actionLoadingId === item.id}
+                        onClick={() => void handleUndoImport(item.id)}
+                        type="button"
+                      >
+                        Undo
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {importHistory.totalPages > 1 && (
+              <footer className="pagination">
+                <p>
+                  Page {importHistory.page + 1} of {importHistory.totalPages}
+                </p>
+                <div className="pagination__actions">
+                  <button
+                    className="button button--secondary"
+                    disabled={importHistory.first}
+                    onClick={() => setHistoryPage((p) => Math.max(0, p - 1))}
+                    type="button"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    className="button button--secondary"
+                    disabled={importHistory.last}
+                    onClick={() => setHistoryPage((p) => p + 1)}
+                    type="button"
+                  >
+                    Next
+                  </button>
+                </div>
+              </footer>
+            )}
           </>
         )}
       </section>

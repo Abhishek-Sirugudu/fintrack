@@ -4,6 +4,7 @@ export type TransactionImportStatus =
   | 'COMPLETED'
   | 'FAILED'
   | 'ABANDONED'
+  | 'UNDONE'
 
 export interface TransactionImport {
   id: number
@@ -25,4 +26,14 @@ export interface TransactionImport {
   completedAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface TransactionImportPageResponse {
+  content: TransactionImport[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  first: boolean
+  last: boolean
 }

@@ -6,6 +6,7 @@ import com.fintrack.apiservice.auth.security.RestAccessDeniedHandler;
 import com.fintrack.apiservice.auth.security.RestAuthenticationEntryPoint;
 import com.fintrack.apiservice.auth.security.SecurityConfig;
 import com.fintrack.apiservice.common.exception.GlobalExceptionHandler;
+import com.fintrack.apiservice.transactionimport.dto.TransactionImportPageResponse;
 import com.fintrack.apiservice.transactionimport.dto.TransactionImportRejectedOutput;
 import com.fintrack.apiservice.transactionimport.dto.TransactionImportResponse;
 import com.fintrack.apiservice.transactionimport.entity.TransactionImportStatus;
@@ -31,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -87,7 +89,7 @@ class TransactionImportControllerTest {
         MockMultipartFile file = createFile();
         TransactionImportResponse response = createResponse();
 
-        when(submissionService.submit(eq(7L), eq(15L), any(MultipartFile.class)))
+        when(submissionService.submit(eq(7L), eq(15L), any(MultipartFile.class), eq(false)))
                 .thenReturn(response);
 
         mockMvc.perform(
@@ -116,7 +118,7 @@ class TransactionImportControllerTest {
 
         ArgumentCaptor<MultipartFile> fileCaptor = ArgumentCaptor.forClass(MultipartFile.class);
 
-        verify(submissionService).submit(eq(7L), eq(15L), fileCaptor.capture());
+        verify(submissionService).submit(eq(7L), eq(15L), fileCaptor.capture(), eq(false));
 
         MultipartFile capturedFile = fileCaptor.getValue();
 
@@ -132,7 +134,7 @@ class TransactionImportControllerTest {
                         "The uploaded file must use the .csv extension"
                 );
 
-        when(submissionService.submit(eq(7L), eq(15L), any(MultipartFile.class)))
+        when(submissionService.submit(eq(7L), eq(15L), any(MultipartFile.class), eq(false)))
                 .thenThrow(exception);
 
         mockMvc.perform(
@@ -157,7 +159,7 @@ class TransactionImportControllerTest {
                         new IllegalStateException("Internal S3 connection details")
                 );
 
-        when(submissionService.submit(eq(7L), eq(15L), any(MultipartFile.class)))
+        when(submissionService.submit(eq(7L), eq(15L), any(MultipartFile.class), eq(false)))
                 .thenThrow(exception);
 
         mockMvc.perform(
@@ -364,6 +366,49 @@ class TransactionImportControllerTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(rejectedOutputService);
+    }
+
+    @Test
+    void getImportsReturnsPaginatedHistory() throws Exception {
+        TransactionImportResponse item = createResponse();
+        TransactionImportPageResponse page = new TransactionImportPageResponse(
+                List.of(item), 0, 10, 1, 1, true, true
+        );
+        when(transactionImportService.getImports(7L, 0, 10)).thenReturn(page);
+
+        mockMvc.perform(
+                        get("/api/v1/imports")
+                                .header("Authorization", "Bearer valid-token")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(41))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void retryImportReturnsAccepted() throws Exception {
+        TransactionImportResponse response = createResponse();
+        when(transactionImportService.retryImport(7L, 41L)).thenReturn(response);
+
+        mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/imports/{importId}/retry", 41L)
+                                .header("Authorization", "Bearer valid-token")
+                )
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").value(41));
+    }
+
+    @Test
+    void undoImportReturnsOk() throws Exception {
+        TransactionImportResponse response = createResponse();
+        when(transactionImportService.undoImport(7L, 41L)).thenReturn(response);
+
+        mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/imports/{importId}/undo", 41L)
+                                .header("Authorization", "Bearer valid-token")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(41));
     }
 
     private MockMultipartFile createFile() {

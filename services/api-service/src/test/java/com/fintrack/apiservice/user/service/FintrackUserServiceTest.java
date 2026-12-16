@@ -1,6 +1,7 @@
 package com.fintrack.apiservice.user.service;
 
 import com.fintrack.apiservice.auth.refresh.repository.RefreshTokenRepository;
+import com.fintrack.apiservice.auth.security.UserSessionStateService;
 import com.fintrack.apiservice.user.dto.FintrackUserResponse;
 import com.fintrack.apiservice.user.dto.FintrackUserUpdateRequest;
 import com.fintrack.apiservice.user.entity.FintrackUser;
@@ -35,6 +36,9 @@ class FintrackUserServiceTest {
 
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
+
+    @Mock
+    private UserSessionStateService userSessionStateService;
 
     @InjectMocks
     private FintrackUserService userService;

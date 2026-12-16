@@ -107,6 +107,24 @@ data "aws_iam_policy_document" "api_task" {
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.imports.arn}/imports/*/*/rejected.csv"]
   }
+
+  statement {
+    sid       = "SendTransactionalEmail"
+    actions   = ["ses:SendEmail"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "PublishCloudWatchMetrics"
+    actions   = ["cloudwatch:PutMetricData"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "cloudwatch:namespace"
+      values   = ["FinTrack/${var.environment}"]
+    }
+  }
 }
 
 resource "aws_iam_policy" "api_task" {
@@ -170,6 +188,18 @@ data "aws_iam_policy_document" "worker_task" {
     sid       = "WriteRejectedImportOutput"
     actions   = ["s3:PutObject"]
     resources = ["${aws_s3_bucket.imports.arn}/imports/*/*/rejected.csv"]
+  }
+
+  statement {
+    sid       = "PublishCloudWatchMetrics"
+    actions   = ["cloudwatch:PutMetricData"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "cloudwatch:namespace"
+      values   = ["FinTrack/${var.environment}"]
+    }
   }
 }
 

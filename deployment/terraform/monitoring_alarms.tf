@@ -168,3 +168,49 @@ resource "aws_cloudwatch_metric_alarm" "queue_oldest_message" {
     Name = "${local.resource_prefix}-${each.key}-queue-backlog"
   }
 }
+
+resource "aws_cloudwatch_metric_alarm" "failed_outbox_events" {
+  alarm_name          = "${local.resource_prefix}-failed-outbox-events"
+  alarm_description   = "One or more outbox events permanently failed delivery."
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  datapoints_to_alarm = 1
+  metric_name         = "fintrack.outbox.events.count"
+  namespace           = "FinTrack/${var.environment}"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    outcome = "permanently_failed"
+  }
+
+  alarm_actions = [aws_sns_topic.operations_alerts.arn]
+  ok_actions    = [aws_sns_topic.operations_alerts.arn]
+
+  tags = {
+    Name = "${local.resource_prefix}-failed-outbox-events"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "failed_imports" {
+  alarm_name          = "${local.resource_prefix}-failed-imports"
+  alarm_description   = "One or more transaction import jobs failed."
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  datapoints_to_alarm = 1
+  metric_name         = "fintrack.imports.failed.count"
+  namespace           = "FinTrack/${var.environment}"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.operations_alerts.arn]
+  ok_actions    = [aws_sns_topic.operations_alerts.arn]
+
+  tags = {
+    Name = "${local.resource_prefix}-failed-imports"
+  }
+}

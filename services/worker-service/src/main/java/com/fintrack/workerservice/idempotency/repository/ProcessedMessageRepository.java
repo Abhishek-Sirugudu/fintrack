@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public interface ProcessedMessageRepository extends JpaRepository<ProcessedMessage, Long> {
@@ -32,4 +33,17 @@ public interface ProcessedMessageRepository extends JpaRepository<ProcessedMessa
             @Param("eventType") String eventType,
             @Param("eventVersion") int eventVersion
     );
+
+    @Modifying
+    @Query(value = """
+            DELETE FROM processed_message
+            WHERE id IN (
+                SELECT id
+                FROM processed_message
+                WHERE processed_at < :cutoff
+                ORDER BY id ASC
+                LIMIT :batchSize
+            )
+            """, nativeQuery = true)
+    int deleteOlderThanBatch(@Param("cutoff") Instant cutoff, @Param("batchSize") int batchSize);
 }

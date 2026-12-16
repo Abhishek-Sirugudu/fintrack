@@ -62,6 +62,16 @@ resource "aws_vpc_security_group_ingress_rule" "alb_http" {
   to_port        = 80
 }
 
+resource "aws_vpc_security_group_ingress_rule" "alb_https" {
+  security_group_id = aws_security_group.alb.id
+
+  description    = "Allow HTTPS traffic from CloudFront origin-facing servers."
+  prefix_list_id = data.aws_ec2_managed_prefix_list.cloudfront_origin_facing.id
+  from_port      = 443
+  ip_protocol    = "tcp"
+  to_port        = 443
+}
+
 resource "aws_vpc_security_group_egress_rule" "alb_to_api" {
   security_group_id = aws_security_group.alb.id
 

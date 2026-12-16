@@ -2,7 +2,7 @@ resource "aws_ecs_service" "api" {
   name            = "${local.resource_prefix}-api-service"
   cluster         = aws_ecs_cluster.fintrack.id
   task_definition = aws_ecs_task_definition.api.arn
-  desired_count   = 1
+  desired_count   = var.api_desired_count
 
   platform_version = "LATEST"
 
@@ -42,7 +42,8 @@ resource "aws_ecs_service" "api" {
 
   depends_on = [
     aws_ecs_cluster_capacity_providers.fintrack,
-    aws_lb_listener.http
+    aws_lb_listener.http,
+    aws_lb_listener.https
   ]
 
   tags = {
@@ -54,7 +55,7 @@ resource "aws_ecs_service" "worker" {
   name            = "${local.resource_prefix}-worker-service"
   cluster         = aws_ecs_cluster.fintrack.id
   task_definition = aws_ecs_task_definition.worker.arn
-  desired_count   = 1
+  desired_count   = var.worker_desired_count
 
   platform_version = "LATEST"
 

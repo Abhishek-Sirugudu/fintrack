@@ -9,10 +9,10 @@ resource "aws_elasticache_replication_group" "redis" {
   port                 = 6379
 
   cluster_mode       = "disabled"
-  num_cache_clusters = 1
+  num_cache_clusters = var.redis_multi_az ? 2 : 1
 
-  automatic_failover_enabled = false
-  multi_az_enabled           = false
+  automatic_failover_enabled = var.redis_multi_az
+  multi_az_enabled           = var.redis_multi_az
 
   subnet_group_name  = aws_elasticache_subnet_group.redis.name
   security_group_ids = [aws_security_group.redis.id]

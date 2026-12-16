@@ -3,6 +3,10 @@ package com.fintrack.workerservice.transactionimport.service;
 import com.fintrack.workerservice.transactionimport.entity.TransactionImport;
 import com.fintrack.workerservice.transactionimport.exception.TransactionImportNotFoundException;
 import com.fintrack.workerservice.transactionimport.repository.TransactionImportRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,9 +15,24 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransactionImportService {
 
     private final TransactionImportRepository transactionImportRepository;
+    @Nullable
+    private final Counter failedImportsCounter;
 
     public TransactionImportService(TransactionImportRepository transactionImportRepository) {
+        this(transactionImportRepository, null);
+    }
+
+    @Autowired
+    public TransactionImportService(
+            TransactionImportRepository transactionImportRepository,
+            @Nullable MeterRegistry meterRegistry
+    ) {
         this.transactionImportRepository = transactionImportRepository;
+        this.failedImportsCounter = meterRegistry != null
+                ? Counter.builder("fintrack.imports.failed")
+                .description("Number of failed transaction imports")
+                .register(meterRegistry)
+                : null;
     }
 
     @Transactional(readOnly = true)
@@ -46,6 +65,9 @@ public class TransactionImportService {
                 skippedRows,
                 failedRows,
                 failureSummary);
+        if (failedImportsCounter != null) {
+            failedImportsCounter.increment();
+        }
     }
 
     private TransactionImport findRequestedImport(Long importId, Long accountId, Long userId) {

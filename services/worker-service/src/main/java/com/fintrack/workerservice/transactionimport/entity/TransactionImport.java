@@ -52,6 +52,9 @@ public class TransactionImport {
     @Column(name = "rejected_object_key", length = 1024)
     private String rejectedObjectKey;
 
+    @Column(name = "files_expired_at")
+    private Instant filesExpiredAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private TransactionImportStatus status;

@@ -5,6 +5,7 @@ import com.fintrack.apiservice.outbox.entity.OutboxEventStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -46,4 +47,18 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT event FROM OutboxEvent event WHERE event.status = :status ORDER BY event.id ASC")
     List<OutboxEvent> findAllByStatusForUpdate(@Param("status") OutboxEventStatus status);
+
+    @Modifying
+    @Query(value = """
+        DELETE FROM outbox_event
+        WHERE id IN (
+            SELECT id
+            FROM outbox_event
+            WHERE status = 'PUBLISHED'
+              AND published_at < :cutoff
+            ORDER BY id ASC
+            LIMIT :batchSize
+        )
+        """, nativeQuery = true)
+    int deletePublishedOlderThanBatch(@Param("cutoff") Instant cutoff, @Param("batchSize") int batchSize);
 }

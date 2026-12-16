@@ -42,4 +42,18 @@ public interface RefreshTokenRepository
           AND refreshToken.revokedAt IS NULL
         """)
     int revokeFamily(@Param("familyId") UUID familyId, @Param("now") Instant now);
+
+    @Modifying
+    @Query(value = """
+        DELETE FROM refresh_token
+        WHERE id IN (
+            SELECT id
+            FROM refresh_token
+            WHERE expires_at < :cutoff
+               OR (revoked_at IS NOT NULL AND revoked_at < :cutoff)
+            ORDER BY id ASC
+            LIMIT :batchSize
+        )
+        """, nativeQuery = true)
+    int deleteExpiredOrRevokedBatch(@Param("cutoff") Instant cutoff, @Param("batchSize") int batchSize);
 }

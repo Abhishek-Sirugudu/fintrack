@@ -123,4 +123,21 @@ public interface TransactionImportRepository extends JpaRepository<TransactionIm
         """, nativeQuery = true)
     List<TransactionImport> findStaleFailedImportsForUpdate(@Param("failedBefore") Instant failedBefore,
                                                             @Param("batchSize") int batchSize);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = """
+        UPDATE transaction_import
+        SET files_expired_at = :now
+        WHERE id IN (
+            SELECT id
+            FROM transaction_import
+            WHERE files_expired_at IS NULL
+              AND created_at < :cutoff
+            ORDER BY id ASC
+            LIMIT :batchSize
+        )
+        """, nativeQuery = true)
+    int markExpiredFilesBatch(@Param("cutoff") Instant cutoff,
+                              @Param("now") Instant now,
+                              @Param("batchSize") int batchSize);
 }

@@ -38,4 +38,18 @@ public interface AccountSecurityTokenRepository extends JpaRepository<AccountSec
             @Param("tokenType") AccountSecurityTokenType tokenType,
             @Param("now") Instant now
     );
+
+    @Modifying
+    @Query(value = """
+        DELETE FROM account_security_token
+        WHERE id IN (
+            SELECT id
+            FROM account_security_token
+            WHERE expires_at < :cutoff
+               OR (used_at IS NOT NULL AND used_at < :cutoff)
+            ORDER BY id ASC
+            LIMIT :batchSize
+        )
+        """, nativeQuery = true)
+    int deleteExpiredOrUsedBatch(@Param("cutoff") Instant cutoff, @Param("batchSize") int batchSize);
 }

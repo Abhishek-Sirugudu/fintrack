@@ -107,3 +107,57 @@ variable "github_deployment_branch" {
   type        = string
   default     = "main"
 }
+
+variable "origin_domain_name" {
+  description = "Domain name served by the ALB TLS certificate and used as the CloudFront API origin."
+  type        = string
+  default     = "api.fintrack.example.com"
+}
+
+variable "route53_zone_id" {
+  description = "Optional Route 53 hosted zone ID for automated ACM DNS validation and ALB alias record."
+  type        = string
+  default     = ""
+}
+
+variable "api_desired_count" {
+  description = "Desired number of API ECS tasks (set to 2+ for high availability)."
+  type        = number
+  default     = 1
+}
+
+variable "api_max_capacity" {
+  description = "Maximum number of API ECS tasks when autoscaling is enabled."
+  type        = number
+  default     = 4
+}
+
+variable "worker_desired_count" {
+  description = "Desired number of worker ECS tasks."
+  type        = number
+  default     = 1
+}
+
+variable "worker_max_capacity" {
+  description = "Maximum number of worker ECS tasks when autoscaling is enabled."
+  type        = number
+  default     = 4
+}
+
+variable "rds_multi_az" {
+  description = "Enable Multi-AZ deployment for RDS PostgreSQL."
+  type        = bool
+  default     = false
+}
+
+variable "redis_multi_az" {
+  description = "Enable Multi-AZ replication with automatic failover for ElastiCache Redis."
+  type        = bool
+  default     = false
+}
+
+variable "enable_autoscaling" {
+  description = "Enable ECS Application Auto Scaling for API (CPU) and Worker (SQS queue age)."
+  type        = bool
+  default     = false
+}
